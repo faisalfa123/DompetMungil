@@ -75,7 +75,24 @@ func main() {
 	// Parse CLI flags
 	port := flag.Int("port", defaultPort, "Port kustom server PWA (atau env PORT)")
 	dataDir := flag.String("data-dir", os.Getenv("DATA_DIR"), "Direktori penyimpanan database dan kunci rahasia (kosong = autodetect)")
+	showVersion := flag.Bool("version", false, "Tampilkan versi DompetMungil")
+	doInstall := flag.Bool("install", false, "Pasang binary tunggal ini sebagai service systemd (tanpa git clone)")
+	doUninstall := flag.Bool("uninstall", false, "Hapus service systemd DompetMungil")
+	doPurge := flag.Bool("purge", false, "Hapus juga folder data & secret.key saat -uninstall")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("DompetMungil %s\n", appVersion)
+		return
+	}
+	if *doInstall {
+		runSelfInstall(*port, *dataDir)
+		return
+	}
+	if *doUninstall {
+		runSelfUninstall(*doPurge)
+		return
+	}
 
 	// Deteksi otomatis direktori data yang aman dan memiliki izin tulis (writable)
 	resolvedDataDir := *dataDir

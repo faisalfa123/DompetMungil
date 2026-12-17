@@ -5,6 +5,13 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 03.00.002] - 2026-12-17
+
+### Perbaikan & Kemudahan Instalasi (ZZZ)
+- **All-in-One Binary Tanpa `git clone`**: Menambahkan flag bawaan `-install`, `-uninstall`, `-purge`, dan `-version` langsung di dalam binary Go (`selfservice.go`), sehingga pengguna cukup mengunduh 1 file binary dari GitHub Releases untuk menjalankan langsung atau memasang/menghapus service `systemd`.
+
+---
+
 ## [V 03.00.001] - 2026-12-17
 
 ### Perbaikan Bug (ZZZ)

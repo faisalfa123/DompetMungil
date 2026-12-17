@@ -33,7 +33,7 @@ jobs:
           GOARCH: arm64
         run: |
           mkdir -p dist
-          go build -ldflags="-s -w" -o dist/keuangan-server-linux-aarch64 main.go
+          go build -ldflags="-s -w" -o dist/keuangan-server-linux-aarch64 .
 
       - name: Build Binary ARMv7 (STB 32-bit / Raspberry Pi 32-bit)
         env:

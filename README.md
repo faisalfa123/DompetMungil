@@ -1,29 +1,31 @@
-# DompetMungil (V 03.00.001)
+# DompetMungil (V 03.00.002)
 
-Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Warm Craft Editorial** yang ramah dipandang, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dengan binary Go tunggal (*single static binary*).
+Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Warm Craft Editorial** yang ramah dipandang, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dalam **satu file binary tunggal** (*all-in-one static binary*).
 
 **Skema Penomoran Versi (`V XX.YY.ZZZ`):**
 - `XX`: Major update (perombakan arsitektur atau tampilan besar)
 - `YY`: Minor update (penambahan fitur baru)
 - `ZZZ`: Bug fix dan perbaikan kecil
 
-Seluruh aset web app (Svelte 5 + Tailwind CSS + SheetJS + PDF.js + font lokal) di-embed langsung ke dalam binary Go sehingga **tidak memerlukan NodeJS maupun koneksi internet eksternal saat berjalan**.
+Seluruh aset web app (Svelte 5 + Tailwind CSS + SheetJS + PDF.js + font lokal) beserta installer `systemd` sudah tertanam di dalam 1 file binary sehingga **tidak perlu `git clone`, tidak perlu NodeJS, dan tidak perlu koneksi internet eksternal saat berjalan**.
 
 ---
 
 ## Fitur Utama
 
-1. **Langsung Pakai (Mode Lokal) atau Sinkron Server**:
+1. **All-in-One Single Binary (Tanpa `git clone`)**:
+   - Cukup unduh 1 file binary sesuai arsitektur perangkat, langsung jalankan (`./dompetmungil`) atau pasang sebagai service latar belakang (`sudo ./dompetmungil -install`).
+2. **Langsung Pakai (Mode Lokal) atau Sinkron Server**:
    - Pengguna baru dapat langsung mencatat dan mengimpor mutasi di browser (IndexedDB) tanpa wajib login.
    - Jika terhubung ke server Go, seluruh catatan dienkripsi dengan **AES-256-GCM** di SQLite WAL (footprint RAM **< 20MB**).
-2. **Pemilah Pengeluaran Cerdas 5 Lapisan (100% Lokal)**:
+3. **Pemilah Pengeluaran Cerdas 5 Lapisan (100% Lokal)**:
    - Membersihkan kode mutasi bank (`TRSF E-BANKING`, `FTSCY`, `QRIS`, `VA`) dan mengekstrak nama merchant bersih.
    - Mendeteksi top-up e-wallet dan transfer antar-dompet sendiri agar tidak terhitung ganda sebagai pengeluaran.
    - Menggabungkan aturan pengguna, konteks kanal/utilitas (misalnya `TARIK TUNAI ATM SPBU` masuk `Tarik Tunai ATM`, `INDOMARET TOKEN PLN` masuk `Listrik, Air & Internet`), Naive Bayes kosakata Indonesia, dan jadwal tagihan/gajian.
    - **Auto-Learning**: Setiap koreksi kategori oleh pengguna langsung diingat untuk transaksi berikutnya.
-3. **Pembaca Mutasi Bank Indonesia**:
+4. **Pembaca Mutasi Bank Indonesia**:
    - Mendukung CSV, TSV, Excel (`.xlsx`/`.xls`), PDF e-Statement (termasuk PDF ber-password), dan tempel teks untuk BCA, BRI/BRImo, Mandiri/Livin, BNI/wondr, BSI, Bank Jago, SeaBank, GoPay, OVO, DANA, ShopeePay, serta pemetaan kolom manual.
-4. **Perencanaan & Studio Cetak A4**:
+5. **Perencanaan & Studio Cetak A4**:
    - Anggaran bulanan per kategori, Celengan Impian, Pengingat Tagihan Rutin, Studio Cetak laporan A4 (termasuk mode hemat tinta), dan ekspor/pulihkan JSON & CSV.
 
 ---
@@ -50,7 +52,7 @@ flowchart TB
     StorageChoice -->|"Mode Lokal (Tanpa Server)"| IDB["IndexedDB Browser"]
     StorageChoice -->|"Mode Server (Opsional)"| GoAPI["Server Go (:1100 / Custom Port)"]
 
-    subgraph Server["Server Go Ultra-Ringan (RAM < 20MB)"]
+    subgraph Server["1 File Binary Go Ultra-Ringan (RAM < 20MB)"]
         GoAPI --> Crypto["Enkripsi AES-256-GCM"]
         Crypto --> SQLite["SQLite WAL (data.db + secret.key)"]
     end
@@ -58,68 +60,64 @@ flowchart TB
 
 ---
 
-## Panduan Instalasi (Installing)
+## Panduan Instalasi (Installing) — Tanpa `git clone`
 
-### 1. Cara Instan di Browser (Tanpa Server)
-Buka halaman web app (misalnya GitHub Pages) di browser HP atau desktop, lalu pilih **"Mulai Instan (Lokal)"**. Data tersimpan aman di browser Anda dan dapat dipasang ke layar utama (*Add to Home Screen* / PWA).
+### 1. Cara Paling Mudah: Unduh 1 File Binary Rilis
+Login ke terminal Linux / Odroid C2 / STB HG680P / VPS Anda, lalu unduh 1 file sesuai arsitektur CPU:
 
-### 2. Instalasi di Server Linux / Odroid C2 / STB HG680P
-Login ke terminal server melalui SSH, lalu jalankan wizard TUI resmi:
+- **ARM64 (Odroid C2 / STB HG680P / Raspberry Pi 64-bit)**:
+  ```bash
+  curl -L https://github.com/faisalfa123/DompetMungil/releases/latest/download/keuangan-server-linux-aarch64 -o dompetmungil
+  chmod +x dompetmungil
+  ```
+- **ARMv7 (STB 32-bit / Raspberry Pi 32-bit)**:
+  ```bash
+  curl -L https://github.com/faisalfa123/DompetMungil/releases/latest/download/keuangan-server-linux-armv7l -o dompetmungil
+  chmod +x dompetmungil
+  ```
+- **AMD64 / x86_64 (PC / Laptop Linux / VPS)**:
+  ```bash
+  curl -L https://github.com/faisalfa123/DompetMungil/releases/latest/download/keuangan-server-linux-x86_64 -o dompetmungil
+  chmod +x dompetmungil
+  ```
 
+Setelah diunduh, Anda bisa memilih:
+
+- **A. Langsung Jalankan Sekali Jalan:**
+  ```bash
+  ./dompetmungil -port 1100
+  ```
+- **B. Pasang Otomatis sebagai Service Latar Belakang (`systemd`):**
+  ```bash
+  sudo ./dompetmungil -install -port 1100
+  ```
+  Perintah `-install` otomatis menyalin binary ke `/opt/keuangan-keluarga/keuangan-keluarga`, membuat folder data `/opt/keuangan-keluarga/data`, mengaktifkan `keuangan-keluarga.service` dengan proteksi OOM Killer, dan langsung menjalankannya.
+
+### 2. Cara Instan di Browser (Tanpa Server)
+Buka halaman web app (misalnya GitHub Pages) di browser HP atau desktop, lalu pilih **"Mode Lokal (Tanpa Akun)"**.
+
+### 3. Build dari Source (Opsional untuk Developer)
 ```bash
-git clone https://github.com/faisalfa123/DompetMungil.git /tmp/dompetmungil
-cd /tmp/dompetmungil
-sudo bash install.sh
-```
-
-Wizard `install.sh` akan otomatis:
-1. Memeriksa arsitektur CPU (`aarch64`, `armv7l`, `x86_64`) dan sisa RAM.
-2. Memasang aplikasi ke `/opt/keuangan-keluarga` beserta folder data `/opt/keuangan-keluarga/data`.
-3. Meminta port akses kustom (default `1100` atau sesuai pilihan Anda).
-4. Mengaktifkan service `systemd` (`keuangan-keluarga.service`) dengan proteksi OOM Killer.
-
-### 3. Build dari Source (Untuk Developer)
-Jika Anda mengubah kode frontend di `frontend/` atau backend Go:
-
-```bash
-# 1. Build aset frontend ke folder web/
-cd frontend
-npm install
-npm test
-npm run build
-
-# 2. Build binary Go tunggal (web/ otomatis ter-embed)
-cd ..
-CGO_ENABLED=0 go build -ldflags="-s -w" -o dompetmungil main.go
-./dompetmungil -port 1100
+cd frontend && npm install && npm test && npm run build
+cd .. && CGO_ENABLED=0 go build -ldflags="-s -w" -o dompetmungil .
 ```
 
 ---
 
 ## Panduan Menghapus (Removing / Uninstall)
 
-Untuk menghapus instalasi DompetMungil dari server Linux/STB secara bersih:
+Cukup jalankan perintah bawaan dari binary:
 
-```bash
-# 1. Hentikan dan nonaktifkan service systemd
-sudo systemctl stop keuangan-keluarga
-sudo systemctl disable keuangan-keluarga
+- **Hapus service saja (database & `secret.key` tetap aman di `/opt/keuangan-keluarga/data`):**
+  ```bash
+  sudo /opt/keuangan-keluarga/keuangan-keluarga -uninstall
+  ```
+- **Hapus total beserta seluruh database dan kunci enkripsi:**
+  ```bash
+  sudo /opt/keuangan-keluarga/keuangan-keluarga -uninstall -purge
+  ```
 
-# 2. Hapus file unit systemd dan reload daemon
-sudo rm -f /etc/systemd/system/keuangan-keluarga.service
-sudo rm -f /etc/systemd/system/keuangan-backup.service
-sudo rm -f /etc/systemd/system/keuangan-backup.timer
-sudo systemctl daemon-reload
-
-# 3. Hapus direktori aplikasi, konfigurasi, dan skrip backup
-# (PERINGATAN: langkah ini menghapus database & secret.key di server. Cadangkan dulu jika masih dibutuhkan!)
-sudo rm -rf /opt/keuangan-keluarga
-sudo rm -rf /etc/keuangan-keluarga
-sudo rm -f /usr/local/bin/keuangan-backup.sh
-sudo rm -f /usr/local/bin/keuangan-keluarga
-```
-
-Jika Anda menggunakan **Mode Lokal di Browser**, Anda cukup menekan **Reset Data Lokal** di halaman **Pengaturan** atau menghapus *Site Data* pada pengaturan browser.
+Jika Anda menggunakan **Mode Lokal di Browser**, Anda cukup menekan **Reset Data Lokal** di halaman **Pengaturan**.
 
 ---
 
