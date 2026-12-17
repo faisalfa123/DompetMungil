@@ -1,4 +1,4 @@
-# DompetMungil (V 03.00.002)
+# DompetMungil (V 03.01.000)
 
 Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Warm Craft Editorial** yang ramah dipandang, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dalam **satu file binary tunggal** (*all-in-one static binary*).
 
@@ -7,14 +7,14 @@ Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Warm Craft Editorial*
 - `YY`: Minor update (penambahan fitur baru)
 - `ZZZ`: Bug fix dan perbaikan kecil
 
-Seluruh aset web app (Svelte 5 + Tailwind CSS + SheetJS + PDF.js + font lokal) beserta installer `systemd` sudah tertanam di dalam 1 file binary sehingga **tidak perlu `git clone`, tidak perlu NodeJS, dan tidak perlu koneksi internet eksternal saat berjalan**.
+Seluruh aset web app (Svelte 5 + Tailwind CSS + SheetJS + PDF.js + font lokal), server Go, serta **Wizard TUI interaktif** sudah tertanam di dalam 1 file binary sehingga **tidak perlu `git clone`, tidak perlu NodeJS, dan tidak perlu koneksi internet eksternal saat berjalan**.
 
 ---
 
 ## Fitur Utama
 
-1. **All-in-One Single Binary (Tanpa `git clone`)**:
-   - Cukup unduh 1 file binary sesuai arsitektur perangkat, langsung jalankan (`./dompetmungil`) atau pasang sebagai service latar belakang (`sudo ./dompetmungil -install`).
+1. **All-in-One Single Binary + Wizard TUI Bawaan (Tanpa `git clone`)**:
+   - Cukup unduh 1 file binary sesuai arsitektur perangkat, lalu jalankan `sudo ./dompetmungil -tui` untuk membuka **Wizard TUI interaktif** (cek RAM/CPU, pasang service `systemd`, ubah port & folder data, atur backup cloud `rclone`, cek log/IP LAN, hingga uninstall).
 2. **Langsung Pakai (Mode Lokal) atau Sinkron Server**:
    - Pengguna baru dapat langsung mencatat dan mengimpor mutasi di browser (IndexedDB) tanpa wajib login.
    - Jika terhubung ke server Go, seluruh catatan dienkripsi dengan **AES-256-GCM** di SQLite WAL (footprint RAM **< 20MB**).
@@ -62,7 +62,7 @@ flowchart TB
 
 ## Panduan Instalasi (Installing) — Tanpa `git clone`
 
-### 1. Cara Paling Mudah: Unduh 1 File Binary Rilis
+### 1. Cara Paling Mudah: Unduh 1 File Binary Rilis & Buka Wizard TUI
 Login ke terminal Linux / Odroid C2 / STB HG680P / VPS Anda, lalu unduh 1 file sesuai arsitektur CPU:
 
 - **ARM64 (Odroid C2 / STB HG680P / Raspberry Pi 64-bit)**:
@@ -81,17 +81,21 @@ Login ke terminal Linux / Odroid C2 / STB HG680P / VPS Anda, lalu unduh 1 file s
   chmod +x dompetmungil
   ```
 
-Setelah diunduh, Anda bisa memilih:
+Setelah diunduh, pilih salah satu cara berikut:
 
-- **A. Langsung Jalankan Sekali Jalan:**
+- **A. Buka Wizard TUI Interaktif (Direkomendasikan):**
+  ```bash
+  sudo ./dompetmungil -tui
+  ```
+  Di dalam Wizard TUI Anda bisa mengatur folder instalasi, folder data, port web, backup cloud `rclone`, mengecek IP akses LAN, hingga uninstall dengan tampilan menu terminal yang rapi.
+- **B. Pasang Otomatis Tanpa Interaksi (`-install -y`):**
+  ```bash
+  sudo ./dompetmungil -install -y -port 1100
+  ```
+- **C. Langsung Jalankan Sekali Jalan:**
   ```bash
   ./dompetmungil -port 1100
   ```
-- **B. Pasang Otomatis sebagai Service Latar Belakang (`systemd`):**
-  ```bash
-  sudo ./dompetmungil -install -port 1100
-  ```
-  Perintah `-install` otomatis menyalin binary ke `/opt/keuangan-keluarga/keuangan-keluarga`, membuat folder data `/opt/keuangan-keluarga/data`, mengaktifkan `keuangan-keluarga.service` dengan proteksi OOM Killer, dan langsung menjalankannya.
 
 ### 2. Cara Instan di Browser (Tanpa Server)
 Buka halaman web app (misalnya GitHub Pages) di browser HP atau desktop, lalu pilih **"Mode Lokal (Tanpa Akun)"**.

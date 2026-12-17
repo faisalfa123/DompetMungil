@@ -5,6 +5,13 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 03.01.000] - 2026-12-17
+
+### Minor Update (YY)
+- **Wizard TUI Interaktif Bawaan Binary (`-tui` / `-wizard`)**: Menambahkan antarmuka terminal ANSI (*zero external dependency*) di dalam file binary (`tui_wizard.go`) untuk melihat spesifikasi CPU/RAM/IP LAN, memasang atau memperbarui service `systemd`, mengubah port & folder data, mengatur backup harian otomatis via `rclone`, memeriksa log, menjalankan server sekali jalan, serta menghapus instalasi (`-uninstall` / `-purge`).
+
+---
+
 ## [V 03.00.002] - 2026-12-17
 
 ### Perbaikan & Kemudahan Instalasi (ZZZ)

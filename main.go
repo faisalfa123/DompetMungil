@@ -76,7 +76,10 @@ func main() {
 	port := flag.Int("port", defaultPort, "Port kustom server PWA (atau env PORT)")
 	dataDir := flag.String("data-dir", os.Getenv("DATA_DIR"), "Direktori penyimpanan database dan kunci rahasia (kosong = autodetect)")
 	showVersion := flag.Bool("version", false, "Tampilkan versi DompetMungil")
+	openTUI := flag.Bool("tui", false, "Buka Wizard TUI interaktif untuk instalasi & pengaturan")
+	openWizard := flag.Bool("wizard", false, "Alias untuk -tui")
 	doInstall := flag.Bool("install", false, "Pasang binary tunggal ini sebagai service systemd (tanpa git clone)")
+	nonInteractive := flag.Bool("y", false, "Jalankan -install secara otomatis tanpa membuka Wizard TUI")
 	doUninstall := flag.Bool("uninstall", false, "Hapus service systemd DompetMungil")
 	doPurge := flag.Bool("purge", false, "Hapus juga folder data & secret.key saat -uninstall")
 	flag.Parse()
@@ -85,7 +88,14 @@ func main() {
 		fmt.Printf("DompetMungil %s\n", appVersion)
 		return
 	}
-	if *doInstall {
+	if *openTUI || *openWizard || (*doInstall && !*nonInteractive) {
+		runNow, tuiPort, tuiDataDir := runTUIWizard(*port, *dataDir)
+		if !runNow {
+			return
+		}
+		*port = tuiPort
+		*dataDir = tuiDataDir
+	} else if *doInstall {
 		runSelfInstall(*port, *dataDir)
 		return
 	}
