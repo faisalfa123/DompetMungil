@@ -2,12 +2,13 @@
   import { dm, startLocalMode, connectToServerSuccess, toggleTheme, toast } from '../lib/store.svelte.js';
   import { serverApi } from '../lib/api.js';
   import MascotAvatar from './MascotAvatar.svelte';
+  import RupiahInput from './RupiahInput.svelte';
   import Icon from './Icon.svelte';
 
   let tab = $state(dm.serverReachable ? 'server' : 'local'); // 'server' | 'local'
   let localTitle = $state('DompetMungil');
   let localMode = $state('family');
-  let openingBalance = $state('');
+  let openingBalance = $state(0);
   let busy = $state(false);
   let errMsg = $state('');
 
@@ -154,7 +155,7 @@
               </div>
               <div>
                 <label for="ob-bal" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">Saldo Awal Rekening (Opsional)</label>
-                <input id="ob-bal" type="number" min="0" class="input-control w-full num" bind:value={openingBalance} placeholder="0" />
+                <RupiahInput id="ob-bal" variant="field" bind:value={openingBalance} placeholder="0" />
               </div>
             </div>
 

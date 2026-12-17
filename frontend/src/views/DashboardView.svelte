@@ -14,6 +14,8 @@
   } from '../lib/store.svelte.js';
   import AnimatedNumber from '../components/AnimatedNumber.svelte';
   import MascotAvatar from '../components/MascotAvatar.svelte';
+  import GhostQuickEntry from '../components/GhostQuickEntry.svelte';
+  import CashflowCalendar from '../components/CashflowCalendar.svelte';
   import CashflowChart from '../components/CashflowChart.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -53,13 +55,13 @@
   });
 </script>
 
-<div class="space-y-6">
+<div class="space-y-5">
   <!-- Header & Period Filter -->
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Beranda Keuangan</h1>
       <p class="text-sm text-[var(--text-muted)]">
-        {dm.settings.family_subtitle || 'Ringkasan saldo, arus kas, dan pos pengeluaran Anda.'}
+        {dm.settings.family_subtitle || 'Ringkasan saldo, arus kas, kalender, dan pos pengeluaran Anda.'}
       </p>
     </div>
 
@@ -89,16 +91,15 @@
     </div>
   {/if}
 
-  <!-- Asymmetric 2:1 Hero Split (RHYTHM 2) -->
+  <!-- Asymmetric 2:1 Zest Hero Split -->
   <div class="grid lg:grid-cols-3 gap-5 items-stretch">
-    <!-- Primary Focal Card: Total Balance & Monthly Cashflow Health -->
-    <section class="lg:col-span-2 card-surface p-6 flex flex-col justify-between gap-5" aria-label="Ringkasan saldo utama">
+    <section class="lg:col-span-2 min-w-0 card-zest-hero p-5 sm:p-6 flex flex-col justify-between gap-5" aria-label="Ringkasan saldo utama">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <span class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Total Saldo Seluruh Dompet
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[var(--zest)] text-[var(--on-zest)]">
+            Total Saldo Aktif
           </span>
-          <div class="text-3xl sm:text-4xl font-bold tracking-tight mt-1 text-[var(--text-primary)]">
+          <div class="text-3xl sm:text-4xl font-bold tracking-tight mt-2 text-[var(--text-primary)]">
             <AnimatedNumber value={dm.overview.total_balance} />
           </div>
           <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5">
@@ -112,7 +113,7 @@
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick={() => openTxModal(null, 'expense')} class="btn-primary !min-h-[42px]">
             <Icon name="plus" size={16} />
-            <span>Catat Transaksi</span>
+            <span>Catat Lengkap</span>
           </button>
           <button type="button" onclick={() => navigate('import')} class="btn-secondary !min-h-[42px]">
             <Icon name="import" size={16} />
@@ -121,8 +122,7 @@
         </div>
       </div>
 
-      <!-- Monthly Income vs Expense Ratio Bar -->
-      <div class="rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)] p-4 space-y-3">
+      <div class="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 space-y-3">
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <span class="block text-xs text-[var(--text-muted)]">Pemasukan Bulan Ini</span>
@@ -149,7 +149,7 @@
             <span>Porsi pengeluaran terhadap pemasukan bulan ini</span>
             <span class="num font-semibold">{healthRatio}%</span>
           </div>
-          <div class="h-2.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden" role="progressbar" aria-valuenow={healthRatio} aria-valuemin="0" aria-valuemax="100">
+          <div class="h-2.5 w-full rounded-full bg-[var(--bg-low)] overflow-hidden" role="progressbar" aria-valuenow={healthRatio} aria-valuemin="0" aria-valuemax="100">
             <div
               class="h-full rounded-full transition-all duration-500"
               style="width: {healthRatio}%; background-color: {healthRatio > 85 ? 'var(--secondary)' : 'var(--primary)'};"
@@ -159,22 +159,22 @@
       </div>
     </section>
 
-    <!-- Companion Insight Card (Real state-driven mood, no idle loop) -->
-    <section class="card-tonal p-6 flex flex-col justify-between gap-4" aria-label="Pendamping keuangan">
+    <!-- Studio Mascot Companion Card -->
+    <section class="min-w-0 card-tonal p-5 sm:p-6 flex flex-col justify-between gap-4" aria-label="Pendamping keuangan">
       <div class="flex items-start gap-3.5">
         <button
           type="button"
           onclick={triggerMascotReaction}
           aria-label="Sapa pendamping DompetMungil"
-          class="shrink-0 rounded-2xl p-1 hover:bg-[var(--bg-subtle)] transition-colors"
+          class="shrink-0 rounded-2xl p-1 hover:bg-[var(--bg-subtle)] transition-transform active:scale-95"
         >
-          <MascotAvatar mascot={dm.mascot} mood={insight.mood} size={62} pulse={dm.mascotPulse} />
+          <MascotAvatar mascot={dm.mascot} mood={insight.mood} size={74} pulse={dm.mascotPulse} />
         </button>
-        <div>
+        <div class="min-w-0">
           <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5
             {insight.mood === 'careful'
               ? 'bg-[var(--secondary-soft)] text-[var(--on-secondary-soft)]'
-              : 'bg-[var(--primary-soft)] text-[var(--on-primary-soft)]'}">
+              : 'bg-[var(--zest)] text-[var(--on-zest)]'}">
             {insight.mood === 'careful' ? 'Perlu Perhatian' : insight.mood === 'happy' ? 'Kondisi Sehat' : 'Siap Membantu'}
           </span>
           <h2 class="text-base font-bold leading-snug">{insight.title}</h2>
@@ -185,14 +185,14 @@
         {insight.body}
       </p>
 
-      <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+      <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] gap-2">
         <span class="text-xs text-[var(--text-muted)]">
           Memori pemilah: <strong class="num">{Object.keys(dm.classifierMemory.merchants || {}).length}</strong> merchant
         </span>
         <button
           type="button"
           onclick={() => navigate(insight.ctaRoute)}
-          class="btn-secondary !min-h-[38px] !px-3.5 text-xs"
+          class="btn-secondary !min-h-[38px] !px-3.5 text-xs shrink-0"
         >
           {insight.ctaLabel}
         </button>
@@ -200,13 +200,19 @@
     </section>
   </div>
 
-  <!-- Middle Row: Interactive Cashflow Curve + Top Expense Categories -->
+  <!-- Ghost Quick Entry Bar -->
+  <GhostQuickEntry />
+
+  <!-- Expandable Weekly -> Monthly Calendar -->
+  <CashflowCalendar />
+
+  <!-- Dual Income/Expense Trend Chart + Category Proportions -->
   <div class="grid lg:grid-cols-5 gap-5 items-stretch">
-    <div class="lg:col-span-3">
+    <div class="lg:col-span-3 min-w-0">
       <CashflowChart />
     </div>
 
-    <section class="lg:col-span-2 card-surface p-5 sm:p-6 flex flex-col justify-between gap-4" aria-label="Proporsi pengeluaran kategori">
+    <section class="lg:col-span-2 min-w-0 card-surface p-5 sm:p-6 flex flex-col justify-between gap-4" aria-label="Proporsi pengeluaran kategori">
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-base sm:text-lg font-bold tracking-tight">Pos Pengeluaran Terbesar</h2>
@@ -244,10 +250,9 @@
     </section>
   </div>
 
-  <!-- Bottom Row: Wallets + Recent Activity -->
+  <!-- Wallets + Latest Transactions -->
   <div class="grid lg:grid-cols-3 gap-5 items-start">
-    <!-- Wallets -->
-    <section class="card-surface p-5 sm:p-6 space-y-3.5" aria-label="Daftar dompet">
+    <section class="min-w-0 card-surface p-5 sm:p-6 space-y-3.5" aria-label="Daftar dompet">
       <div class="flex items-center justify-between">
         <h2 class="text-base sm:text-lg font-bold">Daftar Dompet</h2>
         <button type="button" onclick={() => navigate('settings')} class="text-xs font-semibold text-[var(--primary)] hover:underline min-h-[36px]">
@@ -257,7 +262,7 @@
 
       <div class="space-y-2.5">
         {#each dm.accounts as acc}
-          <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)]">
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)] min-w-0">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-9 h-9 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--primary)] shrink-0">
                 <Icon name={acc.icon || 'wallet'} size={18} />
@@ -273,8 +278,7 @@
       </div>
     </section>
 
-    <!-- Latest Transactions -->
-    <section class="lg:col-span-2 card-surface p-5 sm:p-6 space-y-3.5" aria-label="Aktivitas terbaru">
+    <section class="lg:col-span-2 min-w-0 card-surface p-5 sm:p-6 space-y-3.5" aria-label="Aktivitas terbaru">
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-base sm:text-lg font-bold">Aktivitas Terbaru</h2>
@@ -291,7 +295,7 @@
         <div class="rounded-2xl bg-[var(--bg-low)] border border-dashed border-[var(--border-subtle)] p-6 text-center space-y-3">
           <p class="text-sm font-semibold">Belum ada transaksi tercatat</p>
           <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-            Mulai dengan mencatat pengeluaran harian atau langsung unggah file mutasi bank untuk dipilah secara otomatis.
+            Gunakan baris catat cepat di atas atau unggah file mutasi bank untuk mulai memantau keuangan Anda.
           </p>
           <div class="flex flex-wrap justify-center gap-2">
             <button type="button" onclick={() => openTxModal(null, 'expense')} class="btn-primary !min-h-[40px] text-xs">
@@ -312,7 +316,7 @@
                     {tx.type === 'income'
                       ? 'bg-[var(--primary-soft)] text-[var(--on-primary-soft)]'
                       : tx.type === 'transfer'
-                        ? 'bg-[var(--accent-soft)] text-[var(--on-accent-soft)]'
+                        ? 'bg-[var(--zest-soft)] text-[var(--on-zest-soft)]'
                         : 'bg-[var(--secondary-soft)] text-[var(--on-secondary-soft)]'}"
                 >
                   <Icon name={tx.type === 'transfer' ? 'transfer' : (tx.icon || 'tag')} size={18} />

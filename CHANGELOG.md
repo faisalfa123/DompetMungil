@@ -5,6 +5,18 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.00.000] - 2026-12-17
+
+### Major Update (XX)
+- **Tampilan Zest Fresh Botanical + Animasi Interaktif**: Perombakan total palet & token UI (`#057A44` Emerald, `#B9F34C` Zest Lime berpasangan teks kontras tinggi, `#D94626` Tangerine Coral, dan Starlight Zest mode malam) plus animasi transisi antar-halaman.
+- **Bottom Navigation Dock 5 Tombol dengan Spring Pill**: 4 menu (`Beranda`, `Transaksi`, `Rencana`, `Pengaturan`) mengapit tombol `+` tengah, dilengkapi indikator pil spring yang bergeser mulus ke menu yang ditekan.
+- **Perombakan Total 5 Studio Vector SVG Mascots**: Desain ulang total Mochi, Kibo, Yuzu, Usagi, dan Bambu dengan cel-shading berlapis, mata berkilau, aksesori khas, serta animasi lompat, miring, dan kedip saat interaksi/perubahan status.
+- **Grafik Pemasukan vs Pengeluaran Naik-Turun**: Menampilkan perbandingan dua garis & batang mingguan di bulan aktif (atau 6 bulan terakhir) beserta indikator naik/turun terhadap bulan lalu.
+- **Kalender Arus Kas Mingguan & Bulanan**: Strip ringkasan 7 hari yang bisa diperluas menjadi kalender 1 bulan penuh, pindah antar-bulan, dan klik tanggal untuk rincian serta catat cepat di tanggal tersebut.
+- **Ghost Input & Auto-Format Ribuan (`1.000`)**: Seluruh kolom nominal (`RupiahInput`) otomatis memformat `1000` -> `1.000` saat diketik, dilengkapi baris `GhostQuickEntry` di Beranda dan auto-complete nama merchant di modal transaksi.
+
+---
+
 ## [V 03.01.000] - 2026-12-17
 
 ### Minor Update (YY)

@@ -10,12 +10,14 @@
     toast,
   } from '../lib/store.svelte.js';
   import { classifyTransaction } from '../lib/smart-classifier.js';
+  import { findGhostCompletion } from '../lib/format.js';
+  import RupiahInput from './RupiahInput.svelte';
   import Icon from './Icon.svelte';
 
   const existing = $derived(dm.txModal.tx);
 
   let txType = $state('expense');
-  let amount = $state('');
+  let amount = $state(0);
   let date = $state(new Date().toISOString().slice(0, 10));
   let accountId = $state('');
   let toAccountId = $state('');
@@ -25,11 +27,20 @@
   let errMsg = $state('');
   let userPickedCategory = $state(false);
 
+  const learnedNames = $derived(
+    Object.values(dm.classifierMemory?.merchants || {})
+      .flatMap((typesObj) => Object.values(typesObj || {}))
+      .map((entry) => entry?.cleanMerchant)
+      .filter(Boolean)
+  );
+
+  const noteGhost = $derived(findGhostCompletion(note, learnedNames));
+
   $effect(() => {
     if (dm.txModal.open) {
       if (existing) {
         txType = existing.type || 'expense';
-        amount = String(Math.round(existing.amount || 0));
+        amount = Math.round(Number(existing.amount) || 0);
         date = existing.date || new Date().toISOString().slice(0, 10);
         accountId = existing.account_id || dm.accounts[0]?.id || '';
         toAccountId = existing.to_account_id || '';
@@ -38,8 +49,8 @@
         userPickedCategory = true;
       } else {
         txType = dm.txModal.presetType || 'expense';
-        amount = '';
-        date = new Date().toISOString().slice(0, 10);
+        amount = 0;
+        date = dm.txModal.presetDate || new Date().toISOString().slice(0, 10);
         accountId = dm.accounts[0]?.id || '';
         toAccountId = dm.accounts[1]?.id || '';
         const firstCat = dm.categories.find((c) => c.type === (txType === 'income' ? 'income' : 'expense'));
@@ -55,7 +66,6 @@
     dm.categories.filter((c) => c.type === (txType === 'income' ? 'income' : 'expense'))
   );
 
-  // Live smart suggestion when user types note
   const smartSuggestion = $derived.by(() => {
     if (txType === 'transfer' || note.trim().length < 3) return null;
     const res = classifyTransaction(
@@ -85,6 +95,21 @@
     if (nextType !== 'transfer') {
       const match = dm.categories.find((c) => c.type === nextType);
       if (match) categoryId = match.id;
+    }
+  }
+
+  function acceptNoteGhost() {
+    if (!noteGhost) return;
+    note = noteGhost.fullMatch;
+  }
+
+  function handleNoteKeyDown(e) {
+    if (e.key === 'Tab' && noteGhost) {
+      e.preventDefault();
+      acceptNoteGhost();
+    } else if (e.key === 'ArrowRight' && noteGhost && e.currentTarget.selectionStart === note.length) {
+      e.preventDefault();
+      acceptNoteGhost();
     }
   }
 
@@ -145,7 +170,7 @@
 
 {#if dm.txModal.open}
   <div
-    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45"
+    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50"
     role="presentation"
     onclick={(e) => { if (e.target === e.currentTarget) closeTxModal(); }}
   >
@@ -171,13 +196,13 @@
       </div>
 
       <!-- Transaction Type Switcher -->
-      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)] mb-4" role="tablist">
+      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)] mb-5" role="tablist">
         <button
           type="button"
           role="tab"
           aria-selected={txType === 'expense'}
           onclick={() => switchType('expense')}
-          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors
+          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition-colors
             {txType === 'expense' ? 'bg-[var(--secondary)] text-[var(--on-secondary)]' : 'text-[var(--text-secondary)]'}"
         >
           Pengeluaran
@@ -187,7 +212,7 @@
           role="tab"
           aria-selected={txType === 'income'}
           onclick={() => switchType('income')}
-          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors
+          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition-colors
             {txType === 'income' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-secondary)]'}"
         >
           Pemasukan
@@ -197,45 +222,25 @@
           role="tab"
           aria-selected={txType === 'transfer'}
           onclick={() => switchType('transfer')}
-          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors
-            {txType === 'transfer' ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'text-[var(--text-secondary)]'}"
+          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition-colors
+            {txType === 'transfer' ? 'bg-[var(--zest)] text-[var(--on-zest)]' : 'text-[var(--text-secondary)]'}"
         >
           Transfer
         </button>
       </div>
 
-      <form onsubmit={handleSubmit} class="space-y-3.5">
+      <form onsubmit={handleSubmit} class="space-y-4">
+        <!-- Ghost Numeric Input with live 1.000 formatting -->
+        <div>
+          <label for="tx-amount" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nominal (Otomatis 1.000)</label>
+          <RupiahInput id="tx-amount" variant="ghost" bind:value={amount} required showQuickChips />
+        </div>
+
         <div class="grid sm:grid-cols-2 gap-3">
-          <div>
-            <label for="tx-amount" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nominal (Rp)</label>
-            <input id="tx-amount" type="number" min="1" step="1" required class="input-control w-full num font-semibold" bind:value={amount} placeholder="50000" />
-          </div>
           <div>
             <label for="tx-date" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Tanggal</label>
             <input id="tx-date" type="date" required class="input-control w-full" bind:value={date} />
           </div>
-        </div>
-
-        <div>
-          <label for="tx-note" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Catatan / Nama Merchant</label>
-          <input
-            id="tx-note"
-            type="text"
-            class="input-control w-full"
-            bind:value={note}
-            placeholder="Contoh: Kopi Kenangan, Token PLN, Warung Soto"
-          />
-          {#if smartSuggestion}
-            {@const sugCat = dm.categories.find((c) => c.id === smartSuggestion.category_id)}
-            {#if sugCat}
-              <p class="mt-1.5 text-xs text-[var(--primary)] font-medium">
-                Saran Pemilah Cerdas: <strong>{sugCat.name}</strong> ({smartSuggestion.reason})
-              </p>
-            {/if}
-          {/if}
-        </div>
-
-        <div class="grid sm:grid-cols-2 gap-3">
           <div>
             <label for="tx-acc" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
               {txType === 'transfer' ? 'Dari Dompet' : 'Dompet / Rekening'}
@@ -246,32 +251,72 @@
               {/each}
             </select>
           </div>
-
-          {#if txType === 'transfer'}
-            <div>
-              <label for="tx-to-acc" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Ke Dompet</label>
-              <select id="tx-to-acc" class="input-control w-full" bind:value={toAccountId}>
-                {#each dm.accounts as acc}
-                  <option value={acc.id}>{acc.name}</option>
-                {/each}
-              </select>
-            </div>
-          {:else}
-            <div>
-              <label for="tx-cat" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Kategori</label>
-              <select
-                id="tx-cat"
-                class="input-control w-full"
-                bind:value={categoryId}
-                onchange={() => (userPickedCategory = true)}
-              >
-                {#each filteredCategories as cat}
-                  <option value={cat.id}>{cat.name}</option>
-                {/each}
-              </select>
-            </div>
-          {/if}
         </div>
+
+        <div>
+          <label for="tx-note" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Catatan / Nama Merchant</label>
+          <div class="relative">
+            <div
+              aria-hidden="true"
+              class="pointer-events-none absolute inset-0 flex items-center px-3 text-[0.9375rem] whitespace-pre overflow-hidden"
+            >
+              <span class="text-transparent">{note}</span>{#if noteGhost}<span class="text-[var(--text-muted)] opacity-55">{noteGhost.suffix}</span>{/if}
+            </div>
+            <input
+              id="tx-note"
+              type="text"
+              autocomplete="off"
+              class="input-control w-full !bg-transparent relative z-10"
+              bind:value={note}
+              onkeydown={handleNoteKeyDown}
+              placeholder="Contoh: Kopi Kenangan, Token PLN, Warung Soto"
+            />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 mt-1.5">
+            {#if noteGhost}
+              <button
+                type="button"
+                onclick={acceptNoteGhost}
+                class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-low)] border border-[var(--border-subtle)]"
+              >
+                Tekan Tab: {noteGhost.fullMatch}
+              </button>
+            {/if}
+            {#if smartSuggestion}
+              {@const sugCat = dm.categories.find((c) => c.id === smartSuggestion.category_id)}
+              {#if sugCat}
+                <p class="text-xs text-[var(--primary)] font-semibold">
+                  Saran Pemilah: <strong>{sugCat.name}</strong> ({smartSuggestion.reason})
+                </p>
+              {/if}
+            {/if}
+          </div>
+        </div>
+
+        {#if txType === 'transfer'}
+          <div>
+            <label for="tx-to-acc" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Ke Dompet</label>
+            <select id="tx-to-acc" class="input-control w-full" bind:value={toAccountId}>
+              {#each dm.accounts as acc}
+                <option value={acc.id}>{acc.name}</option>
+              {/each}
+            </select>
+          </div>
+        {:else}
+          <div>
+            <label for="tx-cat" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Kategori</label>
+            <select
+              id="tx-cat"
+              class="input-control w-full"
+              bind:value={categoryId}
+              onchange={() => (userPickedCategory = true)}
+            >
+              {#each filteredCategories as cat}
+                <option value={cat.id}>{cat.name}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
 
         {#if errMsg}
           <p class="text-sm font-semibold text-[var(--secondary)]" role="alert">{errMsg}</p>

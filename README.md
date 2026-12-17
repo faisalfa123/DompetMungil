@@ -1,6 +1,6 @@
-# DompetMungil (V 03.01.000)
+# DompetMungil (V 04.00.000)
 
-Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Warm Craft Editorial** yang ramah dipandang, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dalam **satu file binary tunggal** (*all-in-one static binary*).
+Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Zest Fresh Botanical** yang segar, ekspresif, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dalam **satu file binary tunggal** (*all-in-one static binary*).
 
 **Skema Penomoran Versi (`V XX.YY.ZZZ`):**
 - `XX`: Major update (perombakan arsitektur atau tampilan besar)
@@ -13,20 +13,16 @@ Seluruh aset web app (Svelte 5 + Tailwind CSS + SheetJS + PDF.js + font lokal), 
 
 ## Fitur Utama
 
-1. **All-in-One Single Binary + Wizard TUI Bawaan (Tanpa `git clone`)**:
+1. **Tampilan Zest Fresh Botanical & 5 Studio SVG Mascots**:
+   - Mode Terang & Starlight Zest Gelap kontras WCAG AA, dock seluler 5 tombol (4 menu + tombol `+` tengah) dengan animasi spring pill yang bergeser mengikuti menu aktif, serta 5 maskot vektor studio berlapis dengan animasi reaksi ekspresif.
+2. **Ghost Input & Auto-Format Ribuan (`1.000`)**:
+   - Seluruh kolom nominal otomatis memformat `1000` -> `1.000` secara real-time saat mengetik, ditambah baris **Catat Cepat Ghost Input** di Beranda dengan prediksi auto-complete nama merchant (`Tab`) dan tebakan kategori otomatis.
+3. **Kalender Mingguan/Bulanan & Grafik Naik-Turun Pemasukan vs Pengeluaran**:
+   - Strip kalender 7 hari yang menampilkan masuk-keluar harian dan dapat diperluas menjadi kalender 1 bulan penuh (lengkap dengan navigasi antar-bulan dan catat transaksi langsung di tanggal tertentu), serta grafik tren Pemasukan vs Pengeluaran lengkap dengan indikator naik/turun.
+4. **All-in-One Single Binary + Wizard TUI Bawaan (Tanpa `git clone`)**:
    - Cukup unduh 1 file binary sesuai arsitektur perangkat, lalu jalankan `sudo ./dompetmungil -tui` untuk membuka **Wizard TUI interaktif** (cek RAM/CPU, pasang service `systemd`, ubah port & folder data, atur backup cloud `rclone`, cek log/IP LAN, hingga uninstall).
-2. **Langsung Pakai (Mode Lokal) atau Sinkron Server**:
-   - Pengguna baru dapat langsung mencatat dan mengimpor mutasi di browser (IndexedDB) tanpa wajib login.
-   - Jika terhubung ke server Go, seluruh catatan dienkripsi dengan **AES-256-GCM** di SQLite WAL (footprint RAM **< 20MB**).
-3. **Pemilah Pengeluaran Cerdas 5 Lapisan (100% Lokal)**:
-   - Membersihkan kode mutasi bank (`TRSF E-BANKING`, `FTSCY`, `QRIS`, `VA`) dan mengekstrak nama merchant bersih.
-   - Mendeteksi top-up e-wallet dan transfer antar-dompet sendiri agar tidak terhitung ganda sebagai pengeluaran.
-   - Menggabungkan aturan pengguna, konteks kanal/utilitas (misalnya `TARIK TUNAI ATM SPBU` masuk `Tarik Tunai ATM`, `INDOMARET TOKEN PLN` masuk `Listrik, Air & Internet`), Naive Bayes kosakata Indonesia, dan jadwal tagihan/gajian.
-   - **Auto-Learning**: Setiap koreksi kategori oleh pengguna langsung diingat untuk transaksi berikutnya.
-4. **Pembaca Mutasi Bank Indonesia**:
-   - Mendukung CSV, TSV, Excel (`.xlsx`/`.xls`), PDF e-Statement (termasuk PDF ber-password), dan tempel teks untuk BCA, BRI/BRImo, Mandiri/Livin, BNI/wondr, BSI, Bank Jago, SeaBank, GoPay, OVO, DANA, ShopeePay, serta pemetaan kolom manual.
-5. **Perencanaan & Studio Cetak A4**:
-   - Anggaran bulanan per kategori, Celengan Impian, Pengingat Tagihan Rutin, Studio Cetak laporan A4 (termasuk mode hemat tinta), dan ekspor/pulihkan JSON & CSV.
+5. **Pemilah Pengeluaran Cerdas 5 Lapisan & Pembaca Mutasi Bank Indonesia**:
+   - Mendukung CSV, Excel (`.xlsx`/`.xls`), PDF e-Statement ber-password, serta tempel teks untuk BCA, BRI/BRImo, Mandiri/Livin, BNI/wondr, BSI, Jago, SeaBank, GoPay, OVO, DANA, dan ShopeePay dengan *auto-learning* dari koreksi pengguna.
 
 ---
 
@@ -60,7 +56,7 @@ flowchart TB
 
 ---
 
-## Panduan Instalasi (Installing) — Tanpa `git clone`
+## Panduan Instalasi (Installing): Tanpa `git clone`
 
 ### 1. Cara Paling Mudah: Unduh 1 File Binary Rilis & Buka Wizard TUI
 Login ke terminal Linux / Odroid C2 / STB HG680P / VPS Anda, lalu unduh 1 file sesuai arsitektur CPU:

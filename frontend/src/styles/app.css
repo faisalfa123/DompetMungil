@@ -10,91 +10,102 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #F7F8F4;
+  --bg-canvas: #F5F7F2;
   --bg-surface: #FFFFFF;
-  --bg-low: #EFF2EC;
-  --bg-subtle: #E5EAE1;
-  --bg-hover: #DCE3D7;
+  --bg-low: #EBF0E8;
+  --bg-subtle: #DFE7DA;
+  --bg-hover: #D4DFCD;
 
-  --text-primary: #181E1A;
-  --text-secondary: #3E4A42;
-  --text-muted: #526056;
+  --text-primary: #121C16;
+  --text-secondary: #36463D;
+  --text-muted: #4E6055;
 
-  --border-subtle: #CFD7CD;
-  --border-strong: #879488;
+  --border-subtle: #CCD6C7;
+  --border-strong: #7F9184;
 
-  /* Core 1: Forest Green */
-  --primary: #0A5234;
-  --primary-hover: #073D27;
+  /* Core 1: Botanical Emerald */
+  --primary: #057A44;
+  --primary-hover: #045E34;
   --on-primary: #FFFFFF;
-  --primary-soft: #DCEFE3;
-  --on-primary-soft: #0B422A;
+  --primary-soft: #D8F3E5;
+  --on-primary-soft: #054225;
 
-  /* Core 2: Terracotta */
-  --secondary: #A33D26;
-  --secondary-hover: #832F1C;
+  /* Core 2: Tangerine Coral */
+  --secondary: #D94626;
+  --secondary-hover: #B8371B;
   --on-secondary: #FFFFFF;
-  --secondary-soft: #FCE4DE;
-  --on-secondary-soft: #782412;
+  --secondary-soft: #FDE6E0;
+  --on-secondary-soft: #7A1F0D;
 
-  /* Deliberate Accent: Warm Amber */
-  --accent: #995B00;
+  /* Deliberate Zest Lime Accent (always paired with dark forest ink) */
+  --zest: #B9F34C;
+  --on-zest: #062E1B;
+  --zest-soft: #EAF9CB;
+  --on-zest-soft: #214200;
+
+  /* Warm Amber for goals/attention */
+  --accent: #9A5800;
   --on-accent: #FFFFFF;
-  --accent-soft: #FCECD2;
-  --on-accent-soft: #693D00;
+  --accent-soft: #FEF0D6;
+  --on-accent-soft: #633700;
 
-  --nav-glass-bg: rgba(255, 255, 255, 0.86);
-  --focus-ring: #0A5234;
+  --nav-glass-bg: rgba(255, 255, 255, 0.88);
+  --focus-ring: #057A44;
 
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
   --font-mono: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --shadow-nav: 0 8px 28px rgba(10, 42, 26, 0.08);
-  --shadow-modal: 0 20px 50px rgba(15, 25, 19, 0.18);
-  --shadow-fab: 0 10px 24px rgba(10, 82, 52, 0.28);
+  --shadow-nav: 0 10px 30px rgba(5, 66, 37, 0.09);
+  --shadow-modal: 0 22px 54px rgba(12, 24, 17, 0.22);
+  --shadow-fab: 0 10px 26px rgba(5, 122, 68, 0.30);
 }
 
 .dark {
-  --bg-canvas: #0F1613;
-  --bg-surface: #18221D;
-  --bg-low: #131C18;
-  --bg-subtle: #223029;
-  --bg-hover: #2C3D34;
+  --bg-canvas: #0B120F;
+  --bg-surface: #131E19;
+  --bg-low: #0F1814;
+  --bg-subtle: #1D2C25;
+  --bg-hover: #25382F;
 
-  --text-primary: #EDF1EC;
-  --text-secondary: #C2CCC4;
-  --text-muted: #96A59A;
+  --text-primary: #ECF3EE;
+  --text-secondary: #BDD0C4;
+  --text-muted: #8FA699;
 
-  --border-subtle: #2C3B33;
-  --border-strong: #53665C;
+  --border-subtle: #26382F;
+  --border-strong: #4F685B;
 
-  /* Core 1: Meadow Mint */
-  --primary: #8AD5A9;
-  --primary-hover: #A5E4BE;
-  --on-primary: #063822;
-  --primary-soft: #183D2B;
-  --on-primary-soft: #B4ECC9;
+  /* Core 1: Mint Emerald */
+  --primary: #34D399;
+  --primary-hover: #4EE0AA;
+  --on-primary: #042B1A;
+  --primary-soft: #123728;
+  --on-primary-soft: #A7F3D0;
 
   /* Core 2: Warm Coral */
-  --secondary: #FFB4A3;
-  --secondary-hover: #FFC8BC;
-  --on-secondary: #5C1406;
-  --secondary-soft: #482018;
-  --on-secondary-soft: #FFD7CE;
+  --secondary: #FF8A70;
+  --secondary-hover: #FFA692;
+  --on-secondary: #4D1105;
+  --secondary-soft: #431A12;
+  --on-secondary-soft: #FFD4C9;
 
-  /* Deliberate Accent: Starlight Amber */
-  --accent: #F5BE62;
-  --on-accent: #3E2600;
-  --accent-soft: #3D2E14;
-  --on-accent-soft: #FFE0A8;
+  /* Deliberate Zest Lime Accent */
+  --zest: #C5F868;
+  --on-zest: #052E16;
+  --zest-soft: #253A10;
+  --on-zest-soft: #DCFC9B;
 
-  --nav-glass-bg: rgba(24, 34, 29, 0.86);
-  --focus-ring: #8AD5A9;
+  --accent: #F6BD60;
+  --on-accent: #3B2300;
+  --accent-soft: #392A11;
+  --on-accent-soft: #FDE2AC;
 
-  --shadow-nav: 0 10px 30px rgba(0, 0, 0, 0.42);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.56);
-  --shadow-fab: 0 10px 26px rgba(0, 0, 0, 0.45);
+  --nav-glass-bg: rgba(19, 30, 25, 0.88);
+  --focus-ring: #C5F868;
+
+  --shadow-nav: 0 12px 32px rgba(0, 0, 0, 0.48);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.62);
+  --shadow-fab: 0 10px 26px rgba(0, 0, 0, 0.50);
 }
 
 @layer base {
@@ -183,20 +194,27 @@
   .card-surface {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 20px;
+    border-radius: 22px;
+    transition: border-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .card-tonal {
     background-color: var(--bg-low);
     border: 1px solid var(--border-subtle);
-    border-radius: 20px;
+    border-radius: 22px;
+  }
+
+  .card-zest-hero {
+    background: linear-gradient(145deg, var(--bg-surface) 0%, var(--bg-low) 100%);
+    border: 1px solid var(--border-subtle);
+    border-radius: 24px;
   }
 
   .input-control {
     background-color: var(--bg-surface);
     color: var(--text-primary);
     border: 1px solid var(--border-subtle);
-    border-radius: 10px;
+    border-radius: 12px;
     min-height: 44px;
     padding: 8px 12px;
     font-size: 0.9375rem;
@@ -215,11 +233,11 @@
     min-height: 44px;
     padding: 10px 18px;
     border-radius: 14px;
-    font-weight: 600;
+    font-weight: 700;
     font-size: 0.9375rem;
     background-color: var(--primary);
     color: var(--on-primary);
-    transition: background-color 150ms ease, transform 120ms ease;
+    transition: background-color 150ms ease, transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .btn-primary:hover:not(:disabled) {
@@ -227,7 +245,30 @@
   }
 
   .btn-primary:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.96);
+  }
+
+  .btn-zest {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    background-color: var(--zest);
+    color: var(--on-zest);
+    transition: filter 150ms ease, transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .btn-zest:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
+
+  .btn-zest:active:not(:disabled) {
+    transform: scale(0.96);
   }
 
   .btn-secondary {
@@ -243,7 +284,7 @@
     background-color: var(--bg-low);
     color: var(--text-primary);
     border: 1px solid var(--border-subtle);
-    transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .btn-secondary:hover:not(:disabled) {
@@ -252,7 +293,7 @@
   }
 
   .btn-secondary:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.96);
   }
 
   .btn-danger {
@@ -268,7 +309,7 @@
     background-color: var(--secondary-soft);
     color: var(--on-secondary-soft);
     border: 1px solid transparent;
-    transition: filter 150ms ease, transform 120ms ease;
+    transition: filter 150ms ease, transform 140ms ease;
   }
 
   .btn-danger:hover:not(:disabled) {

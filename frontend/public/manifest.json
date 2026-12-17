@@ -4,8 +4,8 @@
   "description": "Pengelola keuangan pribadi dan keluarga yang cepat, privat, dan cerdas memilah mutasi bank Indonesia.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F7F8F4",
-  "theme_color": "#0A5234",
+  "background_color": "#F5F7F2",
+  "theme_color": "#057A44",
   "icons": [
     {
       "src": "favicon.svg",

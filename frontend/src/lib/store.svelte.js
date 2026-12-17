@@ -113,7 +113,7 @@ export const dm = $state({
   classifierMemory: createEmptyMemory(),
 
   // Modal & Toasts
-  txModal: { open: false, tx: null, presetType: 'expense' },
+  txModal: { open: false, tx: null, presetType: 'expense', presetDate: '' },
   toasts: [],
   mascotPulse: 0,
 });
@@ -136,7 +136,7 @@ export function applyThemeDom(theme) {
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('dark', dm.theme === 'dark');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dm.theme === 'dark' ? '#0F1613' : '#0A5234');
+    if (meta) meta.setAttribute('content', dm.theme === 'dark' ? '#0B120F' : '#057A44');
   }
 }
 
@@ -162,12 +162,12 @@ export function navigate(routeId) {
   }
 }
 
-export function openTxModal(tx = null, presetType = 'expense') {
-  dm.txModal = { open: true, tx, presetType };
+export function openTxModal(tx = null, presetType = 'expense', presetDate = '') {
+  dm.txModal = { open: true, tx, presetType, presetDate };
 }
 
 export function closeTxModal() {
-  dm.txModal = { open: false, tx: null, presetType: 'expense' };
+  dm.txModal = { open: false, tx: null, presetType: 'expense', presetDate: '' };
 }
 
 export function triggerMascotReaction() {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dompetmungil-v3';
+const CACHE_NAME = 'dompetmungil-v4';
 const SHELL_URLS = ['./', './index.html', './manifest.json', './favicon.svg'];
 
 self.addEventListener('install', (event) => {

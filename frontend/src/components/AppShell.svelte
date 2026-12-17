@@ -21,30 +21,47 @@
     { id: 'settings', label: 'Pengaturan', icon: 'settings' },
   ];
 
+  // Desktop pill spring
   let navContainerEl = $state(null);
   let btnEls = $state({});
   let pillReady = $state(false);
+  const pillLeft = new Spring(0, { stiffness: 0.2, damping: 0.64 });
+  const pillWidth = new Spring(84, { stiffness: 0.2, damping: 0.64 });
 
-  const pillLeft = new Spring(0, { stiffness: 0.18, damping: 0.62 });
-  const pillWidth = new Spring(84, { stiffness: 0.18, damping: 0.62 });
+  // Mobile 5-slot bottom dock sliding pill spring
+  let dockContainerEl = $state(null);
+  let dockBtnEls = $state({});
+  let dockPillVisible = $state(false);
+  const dockLeft = new Spring(0, { stiffness: 0.22, damping: 0.62 });
+  const dockWidth = new Spring(64, { stiffness: 0.22, damping: 0.62 });
 
-  async function syncPillPosition() {
+  async function syncPills() {
     await tick();
-    const target = btnEls[dm.route];
-    if (!target || !navContainerEl) return;
-    pillLeft.target = target.offsetLeft;
-    pillWidth.target = target.offsetWidth;
-    pillReady = true;
+    const targetDesktop = btnEls[dm.route];
+    if (targetDesktop && navContainerEl) {
+      pillLeft.target = targetDesktop.offsetLeft;
+      pillWidth.target = targetDesktop.offsetWidth;
+      pillReady = true;
+    }
+
+    const targetDock = dockBtnEls[dm.route];
+    if (targetDock && dockContainerEl) {
+      dockLeft.target = targetDock.offsetLeft + 4;
+      dockWidth.target = Math.max(44, targetDock.offsetWidth - 8);
+      dockPillVisible = true;
+    } else {
+      dockPillVisible = false;
+    }
   }
 
   $effect(() => {
     void dm.route;
-    syncPillPosition();
+    syncPills();
   });
 
   onMount(() => {
-    syncPillPosition();
-    const onResize = () => syncPillPosition();
+    syncPills();
+    const onResize = () => syncPills();
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && dm.mobileMenuOpen) {
         dm.mobileMenuOpen = false;
@@ -60,16 +77,16 @@
 </script>
 
 <div class="min-h-screen flex flex-col">
-  <!-- Desktop Floating Navigation Shell (Single Glass Element per R-10) -->
+  <!-- Top Floating Navigation Shell (Single Glass Element per R-10) -->
   <header class="no-print sticky top-3 z-40 px-3 sm:px-6 max-w-6xl w-full mx-auto">
-    <div class="nav-glass rounded-2xl border border-[var(--border-subtle)] px-3 sm:px-4 h-16 flex items-center justify-between gap-3">
+    <div class="nav-glass rounded-2xl border border-[var(--border-subtle)] px-3 sm:px-4 h-16 flex items-center justify-between gap-2.5">
       <!-- Brand Identity -->
       <a
         href="#beranda"
         onclick={(e) => { e.preventDefault(); navigate('dashboard'); }}
         class="flex items-center gap-2.5 min-w-0 no-underline rounded-xl px-1 py-1"
       >
-        <span class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0">
+        <span class="w-9 h-9 rounded-xl bg-[var(--zest)] text-[var(--on-zest)] flex items-center justify-center shrink-0">
           <Icon name="sprout" size={20} />
         </span>
         <span class="leading-tight min-w-0">
@@ -91,7 +108,7 @@
         {#if pillReady}
           <span
             aria-hidden="true"
-            class="absolute top-1 bottom-1 rounded-full bg-[var(--primary)] pointer-events-none"
+            class="absolute top-1 bottom-1 rounded-full bg-[var(--zest)] pointer-events-none"
             style="left: {pillLeft.current}px; width: {pillWidth.current}px;"
           ></span>
         {/if}
@@ -103,8 +120,8 @@
             bind:this={btnEls[item.id]}
             onclick={() => navigate(item.id)}
             aria-current={active ? 'page' : undefined}
-            class="relative z-10 inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-full text-sm font-semibold transition-colors whitespace-nowrap
-              {active ? 'text-[var(--on-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+            class="relative z-10 inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-full text-sm font-bold transition-colors whitespace-nowrap
+              {active ? 'text-[var(--on-zest)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
             <Icon name={item.icon} size={16} />
             <span>{item.label}</span>
@@ -143,7 +160,7 @@
           <span>Catat</span>
         </button>
 
-        <!-- Mobile Menu Sheet Trigger (for Cetak & Pengaturan) -->
+        <!-- Mobile Menu Sheet Trigger (Impor Bank & Studio Cetak) -->
         <button
           type="button"
           onclick={() => (dm.mobileMenuOpen = !dm.mobileMenuOpen)}
@@ -156,7 +173,7 @@
       </div>
     </div>
 
-    <!-- Mobile Secondary Sheet (Cetak & Pengaturan) -->
+    <!-- Mobile Secondary Sheet (Impor Mutasi & Studio Cetak) -->
     {#if dm.mobileMenuOpen}
       <div
         class="md:hidden mt-2 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg flex flex-col gap-1"
@@ -165,21 +182,21 @@
       >
         <button
           type="button"
-          onclick={() => navigate('print')}
+          onclick={() => navigate('import')}
           class="flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-left text-sm font-semibold
-            {dm.route === 'print' ? 'bg-[var(--primary-soft)] text-[var(--on-primary-soft)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-low)]'}"
+            {dm.route === 'import' ? 'bg-[var(--zest)] text-[var(--on-zest)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-low)]'}"
         >
-          <Icon name="printer" size={18} />
-          <span>Studio Cetak Laporan</span>
+          <Icon name="import" size={18} />
+          <span>Impor Mutasi Bank</span>
         </button>
         <button
           type="button"
-          onclick={() => navigate('settings')}
+          onclick={() => navigate('print')}
           class="flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-left text-sm font-semibold
-            {dm.route === 'settings' ? 'bg-[var(--primary-soft)] text-[var(--on-primary-soft)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-low)]'}"
+            {dm.route === 'print' ? 'bg-[var(--zest)] text-[var(--on-zest)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-low)]'}"
         >
-          <Icon name="settings" size={18} />
-          <span>Pengaturan &amp; Otak Pemilah</span>
+          <Icon name="printer" size={18} />
+          <span>Studio Cetak Laporan</span>
         </button>
       </div>
     {/if}
@@ -190,18 +207,28 @@
     {@render children()}
   </main>
 
-  <!-- Mobile Bottom Navigation Dock (with Center Raised Tactile FAB) -->
+  <!-- Mobile 5-Slot Bottom Navigation Dock (4 Menu + Center '+' FAB + Animated Sliding Pill) -->
   <nav
     aria-label="Navigasi Seluler"
     class="no-print md:hidden fixed bottom-0 inset-x-0 z-40 nav-glass border-t border-[var(--border-subtle)] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5"
   >
-    <div class="grid grid-cols-5 items-center max-w-md mx-auto">
+    <div bind:this={dockContainerEl} class="grid grid-cols-5 items-center max-w-md mx-auto relative">
+      {#if dockPillVisible}
+        <span
+          aria-hidden="true"
+          data-dock-pill="true"
+          class="absolute top-0.5 bottom-0.5 rounded-2xl bg-[var(--zest)] pointer-events-none"
+          style="left: {dockLeft.current}px; width: {dockWidth.current}px;"
+        ></span>
+      {/if}
+
       <button
         type="button"
+        bind:this={dockBtnEls['dashboard']}
         onclick={() => navigate('dashboard')}
         aria-current={dm.route === 'dashboard' ? 'page' : undefined}
-        class="flex flex-col items-center justify-center min-h-[48px] rounded-xl text-[11px] font-semibold gap-0.5
-          {dm.route === 'dashboard' ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'}"
+        class="relative z-10 flex flex-col items-center justify-center min-h-[48px] rounded-2xl text-[11px] font-bold gap-0.5 transition-colors
+          {dm.route === 'dashboard' ? 'text-[var(--on-zest)]' : 'text-[var(--text-muted)]'}"
       >
         <Icon name="home" size={20} />
         <span>Beranda</span>
@@ -209,21 +236,22 @@
 
       <button
         type="button"
+        bind:this={dockBtnEls['transactions']}
         onclick={() => navigate('transactions')}
         aria-current={dm.route === 'transactions' ? 'page' : undefined}
-        class="flex flex-col items-center justify-center min-h-[48px] rounded-xl text-[11px] font-semibold gap-0.5
-          {dm.route === 'transactions' ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'}"
+        class="relative z-10 flex flex-col items-center justify-center min-h-[48px] rounded-2xl text-[11px] font-bold gap-0.5 transition-colors
+          {dm.route === 'transactions' ? 'text-[var(--on-zest)]' : 'text-[var(--text-muted)]'}"
       >
         <Icon name="list" size={20} />
         <span>Transaksi</span>
       </button>
 
-      <div class="flex justify-center">
+      <div class="relative z-10 flex justify-center">
         <button
           type="button"
           onclick={() => openTxModal(null, 'expense')}
           aria-label="Catat transaksi baru"
-          class="-mt-5 w-13 h-13 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center transition-transform active:scale-95"
+          class="-mt-5 w-13 h-13 rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] border-2 border-[var(--zest)] flex items-center justify-center transition-transform active:scale-90"
           style="box-shadow: var(--shadow-fab);"
         >
           <Icon name="plus" size={24} />
@@ -232,24 +260,26 @@
 
       <button
         type="button"
-        onclick={() => navigate('import')}
-        aria-current={dm.route === 'import' ? 'page' : undefined}
-        class="flex flex-col items-center justify-center min-h-[48px] rounded-xl text-[11px] font-semibold gap-0.5
-          {dm.route === 'import' ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'}"
+        bind:this={dockBtnEls['planning']}
+        onclick={() => navigate('planning')}
+        aria-current={dm.route === 'planning' ? 'page' : undefined}
+        class="relative z-10 flex flex-col items-center justify-center min-h-[48px] rounded-2xl text-[11px] font-bold gap-0.5 transition-colors
+          {dm.route === 'planning' ? 'text-[var(--on-zest)]' : 'text-[var(--text-muted)]'}"
       >
-        <Icon name="import" size={20} />
-        <span>Impor</span>
+        <Icon name="piggy" size={20} />
+        <span>Rencana</span>
       </button>
 
       <button
         type="button"
-        onclick={() => navigate('planning')}
-        aria-current={dm.route === 'planning' ? 'page' : undefined}
-        class="flex flex-col items-center justify-center min-h-[48px] rounded-xl text-[11px] font-semibold gap-0.5
-          {dm.route === 'planning' ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'}"
+        bind:this={dockBtnEls['settings']}
+        onclick={() => navigate('settings')}
+        aria-current={dm.route === 'settings' ? 'page' : undefined}
+        class="relative z-10 flex flex-col items-center justify-center min-h-[48px] rounded-2xl text-[11px] font-bold gap-0.5 transition-colors
+          {dm.route === 'settings' ? 'text-[var(--on-zest)]' : 'text-[var(--text-muted)]'}"
       >
-        <Icon name="piggy" size={20} />
-        <span>Rencana</span>
+        <Icon name="settings" size={20} />
+        <span>Pengaturan</span>
       </button>
     </div>
   </nav>

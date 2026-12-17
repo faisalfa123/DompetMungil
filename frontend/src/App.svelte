@@ -1,5 +1,7 @@
 <script>
   import { onMount } from 'svelte';
+  import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import { dm, initApp } from './lib/store.svelte.js';
   import AppShell from './components/AppShell.svelte';
   import OnboardingView from './components/OnboardingView.svelte';
@@ -10,6 +12,8 @@
   import PlanningView from './views/PlanningView.svelte';
   import PrintView from './views/PrintView.svelte';
   import SettingsView from './views/SettingsView.svelte';
+
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   onMount(() => {
     initApp();
@@ -24,19 +28,23 @@
   <OnboardingView />
 {:else}
   <AppShell>
-    {#if dm.route === 'dashboard'}
-      <DashboardView />
-    {:else if dm.route === 'transactions'}
-      <TransactionsView />
-    {:else if dm.route === 'import'}
-      <BankImportView />
-    {:else if dm.route === 'planning'}
-      <PlanningView />
-    {:else if dm.route === 'print'}
-      <PrintView />
-    {:else if dm.route === 'settings'}
-      <SettingsView />
-    {/if}
+    {#key dm.route}
+      <div in:fly={{ y: reduced ? 0 : 10, duration: reduced ? 0 : 180, easing: cubicOut }}>
+        {#if dm.route === 'dashboard'}
+          <DashboardView />
+        {:else if dm.route === 'transactions'}
+          <TransactionsView />
+        {:else if dm.route === 'import'}
+          <BankImportView />
+        {:else if dm.route === 'planning'}
+          <PlanningView />
+        {:else if dm.route === 'print'}
+          <PrintView />
+        {:else if dm.route === 'settings'}
+          <SettingsView />
+        {/if}
+      </div>
+    {/key}
   </AppShell>
   <TxModal />
 {/if}

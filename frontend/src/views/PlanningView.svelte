@@ -9,6 +9,7 @@
     triggerMascotReaction,
     toast,
   } from '../lib/store.svelte.js';
+  import RupiahInput from '../components/RupiahInput.svelte';
   import Icon from '../components/Icon.svelte';
 
   const months = recentMonths(6);
@@ -18,14 +19,14 @@
 
   // Savings goal form
   let goalTitle = $state('');
-  let goalTarget = $state('');
-  let goalCurrent = $state('');
+  let goalTarget = $state(0);
+  let goalCurrent = $state(0);
   let goalDepositAmount = $state({});
   let busyGoal = $state(false);
 
   // Recurring bill form
   let billTitle = $state('');
-  let billAmount = $state('');
+  let billAmount = $state(0);
   let billDueDay = $state('10');
   let billCategoryId = $state('cat_tagihan');
   let billAccountId = $state('');
@@ -34,7 +35,7 @@
   $effect(() => {
     const next = {};
     for (const b of dm.budgets) {
-      next[b.category_id] = String(Math.round(b.budget || 0));
+      next[b.category_id] = Math.round(Number(b.budget) || 0);
     }
     budgetInputs = next;
   });
@@ -78,8 +79,8 @@
         color: '#0A5234',
       });
       goalTitle = '';
-      goalTarget = '';
-      goalCurrent = '';
+      goalTarget = 0;
+      goalCurrent = 0;
       await refreshAll();
       triggerMascotReaction();
       toast('Celengan impian ditambahkan.', 'success');
@@ -96,7 +97,7 @@
     busyGoal = true;
     try {
       await activeApi().addGoalFunds(goalId, amt);
-      goalDepositAmount = { ...goalDepositAmount, [goalId]: '' };
+      goalDepositAmount = { ...goalDepositAmount, [goalId]: 0 };
       await refreshAll();
       triggerMascotReaction();
       toast('Saldo celengan bertambah.', 'success');
@@ -137,7 +138,7 @@
         type: 'expense',
       });
       billTitle = '';
-      billAmount = '';
+      billAmount = 0;
       await refreshAll();
       toast('Jadwal tagihan rutin ditambahkan.', 'success');
     } catch (err) {
@@ -234,20 +235,20 @@
 
           <div class="flex items-center gap-2">
             <label for={`bud-${b.category_id}`} class="sr-only">Batas anggaran {b.name}</label>
-            <input
-              id={`bud-${b.category_id}`}
-              type="number"
-              min="0"
-              step="10000"
-              class="input-control flex-1 !min-h-[38px] num text-sm"
-              bind:value={budgetInputs[b.category_id]}
-              placeholder="0"
-            />
+            <div class="flex-1 min-w-0">
+              <RupiahInput
+                id={`bud-${b.category_id}`}
+                variant="field"
+                value={budgetInputs[b.category_id] ?? Math.round(Number(b.budget) || 0)}
+                onchange={(v) => (budgetInputs = { ...budgetInputs, [b.category_id]: v })}
+                placeholder="0"
+              />
+            </div>
             <button
               type="button"
               disabled={savingCat === b.category_id}
               onclick={() => saveCategoryBudget(b.category_id)}
-              class="btn-secondary !min-h-[38px] !px-3.5 text-xs"
+              class="btn-secondary !min-h-[44px] !px-3.5 text-xs shrink-0"
             >
               {savingCat === b.category_id ? '...' : 'Simpan'}
             </button>
@@ -269,18 +270,18 @@
       <form onsubmit={handleAddGoal} class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)]">
         <div class="sm:col-span-3">
           <label for="goal-name" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nama Celengan</label>
-          <input id="goal-name" type="text" required class="input-control w-full !min-h-[38px]" bind:value={goalTitle} placeholder="Misal: Dana Darurat" />
+          <input id="goal-name" type="text" required class="input-control w-full" bind:value={goalTitle} placeholder="Misal: Dana Darurat" />
         </div>
         <div>
-          <label for="goal-target" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Target (Rp)</label>
-          <input id="goal-target" type="number" min="1" required class="input-control w-full !min-h-[38px] num" bind:value={goalTarget} placeholder="10000000" />
+          <label for="goal-target" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Target</label>
+          <RupiahInput id="goal-target" variant="field" required bind:value={goalTarget} placeholder="10.000.000" />
         </div>
         <div>
           <label for="goal-init" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Saldo Awal</label>
-          <input id="goal-init" type="number" min="0" class="input-control w-full !min-h-[38px] num" bind:value={goalCurrent} placeholder="0" />
+          <RupiahInput id="goal-init" variant="field" bind:value={goalCurrent} placeholder="0" />
         </div>
         <div class="flex items-end">
-          <button type="submit" disabled={busyGoal} class="btn-primary w-full !min-h-[38px] text-xs">Tambah</button>
+          <button type="submit" disabled={busyGoal} class="btn-primary w-full text-xs">Tambah</button>
         </div>
       </form>
 
@@ -316,15 +317,16 @@
               </div>
               <div class="flex items-center gap-2 pt-1">
                 <label for={`dep-${g.id}`} class="sr-only">Tambah dana ke {g.title}</label>
-                <input
-                  id={`dep-${g.id}`}
-                  type="number"
-                  min="1"
-                  class="input-control flex-1 !min-h-[36px] num text-xs"
-                  bind:value={goalDepositAmount[g.id]}
-                  placeholder="Tambah tabungan (Rp)"
-                />
-                <button type="button" disabled={busyGoal} onclick={() => handleAddFunds(g.id)} class="btn-secondary !min-h-[36px] !px-3 text-xs">
+                <div class="flex-1 min-w-0">
+                  <RupiahInput
+                    id={`dep-${g.id}`}
+                    variant="field"
+                    value={goalDepositAmount[g.id] ?? 0}
+                    onchange={(v) => (goalDepositAmount = { ...goalDepositAmount, [g.id]: v })}
+                    placeholder="Tambah tabungan"
+                  />
+                </div>
+                <button type="button" disabled={busyGoal} onclick={() => handleAddFunds(g.id)} class="btn-secondary !min-h-[44px] !px-3.5 text-xs shrink-0">
                   Nabung
                 </button>
               </div>
@@ -344,15 +346,15 @@
       <form onsubmit={handleAddBill} class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)]">
         <div class="sm:col-span-2">
           <label for="bill-name" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nama Tagihan</label>
-          <input id="bill-name" type="text" required class="input-control w-full !min-h-[38px]" bind:value={billTitle} placeholder="Misal: Internet Biznet" />
+          <input id="bill-name" type="text" required class="input-control w-full" bind:value={billTitle} placeholder="Misal: Internet Biznet" />
         </div>
         <div>
-          <label for="bill-amt" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nominal (Rp)</label>
-          <input id="bill-amt" type="number" min="1" required class="input-control w-full !min-h-[38px] num" bind:value={billAmount} placeholder="375000" />
+          <label for="bill-amt" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nominal</label>
+          <RupiahInput id="bill-amt" variant="field" required bind:value={billAmount} placeholder="375.000" />
         </div>
         <div>
           <label for="bill-due" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Jatuh Tempo (Tgl 1-31)</label>
-          <input id="bill-due" type="number" min="1" max="31" required class="input-control w-full !min-h-[38px] num" bind:value={billDueDay} />
+          <input id="bill-due" type="number" min="1" max="31" required class="input-control w-full num" bind:value={billDueDay} />
         </div>
         <div>
           <label for="bill-cat" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Kategori</label>

@@ -24,7 +24,6 @@
     { id: 'yuzu', name: 'Yuzu Capybara' },
     { id: 'usagi', name: 'Usagi Kelinci' },
     { id: 'bambu', name: 'Bambu Panda' },
-    { id: 'leaf', name: 'Tunai Daun' },
   ];
 
   // Profile form
