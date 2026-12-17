@@ -1,61 +1,56 @@
-const CACHE_NAME = 'dompetmungil-v2.1.0';
-const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/favicon.svg',
-  '/css/tokens.css',
-  '/css/base.css',
-  '/css/components.css',
-  '/css/print.css',
-  '/js/main.js',
-  '/js/api.js',
-  '/js/store.js',
-  '/js/icons.js',
-  '/js/ghibli-scene.js',
-  '/js/bank-parser.js',
-  '/js/views/auth.js',
-  '/js/views/dashboard.js',
-  '/js/views/transactions.js',
-  '/js/views/bank-import.js',
-  '/js/views/planning.js',
-  '/js/views/print-view.js',
-  '/js/views/settings.js',
-  '/js/views/tx-modal.js',
-];
+const CACHE_NAME = 'dompetmungil-v3';
+const SHELL_URLS = ['./', './index.html', './manifest.json', './favicon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()),
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS).catch(() => {}))
   );
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
-    ).then(() => self.clients.claim()),
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
   );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || event.request.url.includes('/api/')) {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  // Hashed build assets (JS chunks including xlsx/pdfjs, CSS, fonts): cache-first
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        });
+      })
+    );
     return;
   }
-  // Stale-While-Revalidate: buka instan dari cache, lalu perbarui di background
+
+  // HTML / shell: network-first with offline cache fallback
   event.respondWith(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.match(event.request).then((cached) => {
-        const networkFetch = fetch(event.request)
-          .then((res) => {
-            if (res && res.status === 200) {
-              cache.put(event.request, res.clone());
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
-      }),
-    ),
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
   );
 });

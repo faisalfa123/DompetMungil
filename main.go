@@ -210,17 +210,23 @@ func main() {
 			return
 		}
 
-		// Sajikan file statis atau index.html
+		// Sajikan file statis atau index.html dengan header cache ramah PWA
 		cleanPath := strings.TrimPrefix(filepath.Clean(r.URL.Path), "/")
 		if cleanPath != "" && cleanPath != "." {
 			if f, err := subFS.Open(cleanPath); err == nil {
 				f.Close()
+				if strings.HasPrefix(cleanPath, "assets/") {
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				} else if cleanPath == "sw.js" || cleanPath == "index.html" {
+					w.Header().Set("Cache-Control", "no-cache")
+				}
 				fileServer.ServeHTTP(w, r)
 				return
 			}
 		}
 
 		// Fallback ke index.html untuk Single Page Application PWA
+		w.Header().Set("Cache-Control", "no-cache")
 		r.URL.Path = "/"
 		fileServer.ServeHTTP(w, r)
 	})
