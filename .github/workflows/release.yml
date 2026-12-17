@@ -43,7 +43,7 @@ jobs:
           GOARM: 7
         run: |
           mkdir -p dist
-          go build -ldflags="-s -w" -o dist/keuangan-server-linux-armv7l main.go
+          go build -ldflags="-s -w" -o dist/keuangan-server-linux-armv7l .
 
       - name: Build Binary AMD64 (x86_64 Desktop / VPS)
         env:
@@ -52,7 +52,7 @@ jobs:
           GOARCH: amd64
         run: |
           mkdir -p dist
-          go build -ldflags="-s -w" -o dist/keuangan-server-linux-x86_64 main.go
+          go build -ldflags="-s -w" -o dist/keuangan-server-linux-x86_64 .
 
       - name: Generate SHA256 Checksums
         run: |
