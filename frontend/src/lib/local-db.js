@@ -636,7 +636,7 @@ export const localApi = {
   async exportBackupJson() {
     const s = await loadState();
     return {
-      version: '3.0.0',
+      version: 'V 03.00.001',
       exported_at: new Date().toISOString(),
       ...s,
     };

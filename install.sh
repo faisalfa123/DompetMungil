@@ -7,7 +7,7 @@
 
 set -e
 
-CURRENT_VERSION="v0.9.5-beta"
+CURRENT_VERSION="V 03.00.001"
 
 # Warna ANSI untuk terminal
 RED='\033[0;31m'

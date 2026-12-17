@@ -1,6 +1,11 @@
-# DompetMungil v3.0 (Pengelola Keuangan Cerdas & Ringan)
+# DompetMungil (V 03.00.001)
 
 Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Warm Craft Editorial** yang ramah dipandang, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dengan binary Go tunggal (*single static binary*).
+
+**Skema Penomoran Versi (`V XX.YY.ZZZ`):**
+- `XX`: Major update (perombakan arsitektur atau tampilan besar)
+- `YY`: Minor update (penambahan fitur baru)
+- `ZZZ`: Bug fix dan perbaikan kecil
 
 Seluruh aset web app (Svelte 5 + Tailwind CSS + SheetJS + PDF.js + font lokal) di-embed langsung ke dalam binary Go sehingga **tidak memerlukan NodeJS maupun koneksi internet eksternal saat berjalan**.
 

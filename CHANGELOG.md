@@ -1,7 +1,24 @@
 # CHANGELOG
 
 Semua perubahan dan catatan rilis pada proyek **DompetMungil** didokumentasikan di berkas ini.
-Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan mematuhi [Semantic Versioning](https://semver.org/).
+Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dengan skema proyek `V XX.YY.ZZZ` (`XX` = major update, `YY` = minor update, `ZZZ` = bug fix dan perbaikan kecil).
+
+---
+
+## [V 03.00.001] - 2026-12-17
+
+### Perbaikan Bug (ZZZ)
+- **Alur Pembuatan Akun Awal Admin & Orang Tua**: Halaman awal otomatis membuka tab **Akun Server (Buat Akun)** saat server Go aktif, lengkap dengan pilihan mode **Keluarga / Pribadi**, peran **Suami / Ayah (Admin)**, **Istri / Ibu (Admin)**, **Orang Tua / Wali**, **Anak / Anggota**, serta tombol alih antara **Buat Akun** dan **Masuk**.
+- **Standardisasi Versi `V XX.YY.ZZZ`**: Menyeragamkan format versi di API health, `install.sh`, cadangan JSON, dokumentasi, dan workflow rilis.
+
+---
+
+## [V 03.00.000] - 2026-12-17
+
+### Major Update (XX)
+- **Antarmuka Warm Craft Editorial (Svelte 5 + Tailwind CSS v4 + Vite)**: Navigasi *floating spring pill* (desktop), dock seluler, tema Terang & Starlight Gelap kontras WCAG AA, tipografi *self-hosted*, dan 6 pendamping SVG reaktif.
+- **Mode Lokal Instan (IndexedDB) + Sinkronisasi Server Go**: Bisa langsung dipakai di browser tanpa wajib login, tetap kompatibel penuh dengan enkripsi AES-256-GCM dan SQLite WAL di server.
+- **Pemilah Pengeluaran Cerdas 5 Lapisan (100% Lokal)**: Pembersih kode mutasi bank, deteksi transfer antar-dompet sendiri, klasifikasi multi-sinyal + Naive Bayes, dan *auto-learning* dari koreksi pengguna.
 
 ---
 
