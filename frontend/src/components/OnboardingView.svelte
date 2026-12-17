@@ -4,9 +4,9 @@
   import MascotAvatar from './MascotAvatar.svelte';
   import Icon from './Icon.svelte';
 
-  let tab = $state('local'); // 'local' | 'server'
+  let tab = $state(dm.serverReachable ? 'server' : 'local'); // 'server' | 'local'
   let localTitle = $state('DompetMungil');
-  let localMode = $state('personal');
+  let localMode = $state('family');
   let openingBalance = $state('');
   let busy = $state(false);
   let errMsg = $state('');
@@ -15,8 +15,8 @@
   let authMode = $state(dm.serverInitialized ? 'login' : 'init');
   let username = $state('');
   let password = $state('');
-  let serverAccountMode = $state('personal');
-  let serverRole = $state('personal');
+  let serverAccountMode = $state('family');
+  let serverRole = $state('suami');
 
   async function handleStartLocal(targetRoute = 'dashboard') {
     busy = true;
@@ -50,7 +50,7 @@
         : await serverApi.login({ username: username.trim(), password });
 
       await connectToServerSuccess(res);
-      toast('Terhubung ke server DompetMungil.', 'success');
+      toast(authMode === 'init' ? 'Akun berhasil dibuat & masuk ke server.' : 'Berhasil masuk ke server DompetMungil.', 'success');
     } catch (err) {
       errMsg = err.message || 'Gagal masuk ke server.';
     } finally {
@@ -107,17 +107,7 @@
     <!-- Action Choice Column -->
     <section class="md:col-span-3 card-surface p-6 sm:p-7 flex flex-col justify-between gap-5">
       <div>
-        <div class="inline-flex p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)] mb-5" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'local'}
-            onclick={() => { tab = 'local'; errMsg = ''; }}
-            class="px-4 min-h-[40px] rounded-lg text-sm font-semibold transition-colors
-              {tab === 'local' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-secondary)]'}"
-          >
-            Mulai Instan (Lokal)
-          </button>
+        <div class="inline-flex flex-wrap p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)] mb-5 gap-1" role="tablist">
           {#if dm.serverReachable}
             <button
               type="button"
@@ -127,16 +117,26 @@
               class="px-4 min-h-[40px] rounded-lg text-sm font-semibold transition-colors
                 {tab === 'server' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-secondary)]'}"
             >
-              Server Pribadi ({dm.serverInitialized ? 'Masuk' : 'Atur Admin'})
+              Akun Server ({authMode === 'init' ? 'Buat Akun' : 'Masuk'})
             </button>
           {/if}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'local'}
+            onclick={() => { tab = 'local'; errMsg = ''; }}
+            class="px-4 min-h-[40px] rounded-lg text-sm font-semibold transition-colors
+              {tab === 'local' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-secondary)]'}"
+          >
+            Mode Lokal (Tanpa Akun)
+          </button>
         </div>
 
         {#if tab === 'local'}
           <div class="space-y-4">
             <div>
               <h2 class="text-lg font-bold mb-1">Langsung Pakai di Perangkat Ini</h2>
-              <p class="text-sm text-[var(--text-muted)]">Data tersimpan aman di browser (IndexedDB) dan dapat dicadangkan kapan saja.</p>
+              <p class="text-sm text-[var(--text-muted)]">Data tersimpan aman di browser (IndexedDB) tanpa perlu membuat akun server.</p>
             </div>
 
             <div>
@@ -148,8 +148,8 @@
               <div>
                 <label for="ob-mode" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">Mode Pencatatan</label>
                 <select id="ob-mode" class="input-control w-full" bind:value={localMode}>
-                  <option value="personal">Pribadi</option>
                   <option value="family">Keluarga</option>
+                  <option value="personal">Pribadi</option>
                 </select>
               </div>
               <div>
@@ -186,12 +186,12 @@
           <form onsubmit={handleServerAuth} class="space-y-4">
             <div>
               <h2 class="text-lg font-bold mb-1">
-                {authMode === 'init' ? 'Buat Akun Admin Server' : 'Masuk ke Server DompetMungil'}
+                {authMode === 'init' ? 'Buat Akun Admin & Keluarga' : 'Masuk ke Server DompetMungil'}
               </h2>
               <p class="text-sm text-[var(--text-muted)]">
                 {authMode === 'init'
-                  ? 'Server terdeteksi belum memiliki akun. Buat kredensial pertama untuk enkripsi lokal SQLite.'
-                  : 'Sinkronkan seluruh transaksi dan memori pemilah antar perangkat lewat server Anda.'}
+                  ? 'Daftarkan akun Admin atau Orang Tua (Suami/Istri) untuk mengelola catatan keuangan terenkripsi di server.'
+                  : 'Masuk dengan akun Admin atau anggota keluarga Anda untuk menyinkronkan catatan.'}
               </p>
             </div>
 
@@ -208,19 +208,20 @@
             {#if authMode === 'init'}
               <div class="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label for="srv-mode" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">Mode Akun</label>
+                  <label for="srv-mode" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">Mode Buku</label>
                   <select id="srv-mode" class="input-control w-full" bind:value={serverAccountMode}>
-                    <option value="personal">Pribadi</option>
                     <option value="family">Keluarga</option>
+                    <option value="personal">Pribadi</option>
                   </select>
                 </div>
                 {#if serverAccountMode === 'family'}
                   <div>
-                    <label for="srv-role" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">Peran</label>
+                    <label for="srv-role" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">Peran Akun</label>
                     <select id="srv-role" class="input-control w-full" bind:value={serverRole}>
-                      <option value="suami">Suami / Ayah</option>
-                      <option value="istri">Istri / Ibu</option>
-                      <option value="anak">Anggota Keluarga</option>
+                      <option value="suami">Suami / Ayah (Admin)</option>
+                      <option value="istri">Istri / Ibu (Admin)</option>
+                      <option value="orang_tua">Orang Tua / Wali</option>
+                      <option value="anak">Anak / Anggota</option>
                     </select>
                   </div>
                 {/if}
@@ -234,13 +235,23 @@
             <button type="submit" disabled={busy} class="btn-primary w-full">
               {busy ? 'Memproses...' : (authMode === 'init' ? 'Buat Akun & Masuk' : 'Masuk ke Server')}
             </button>
+
+            <div class="text-center pt-1">
+              <button
+                type="button"
+                onclick={() => { authMode = authMode === 'init' ? 'login' : 'init'; errMsg = ''; }}
+                class="text-xs font-semibold text-[var(--primary)] hover:underline min-h-[36px] px-2"
+              >
+                {authMode === 'init' ? 'Sudah punya akun? Masuk di sini' : 'Belum punya akun? Buat akun Admin / Keluarga baru'}
+              </button>
+            </div>
           </form>
         {/if}
       </div>
 
       {#if !dm.serverReachable}
         <p class="text-xs text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-3">
-          Berjalan sebagai web app lokal. Jika nanti di-hosting bersama binary server Go DompetMungil, opsi sinkronisasi server muncul otomatis.
+          Berjalan sebagai web app lokal. Jika di-hosting bersama server Go DompetMungil, opsi buat akun Admin &amp; Orang Tua muncul otomatis.
         </p>
       {/if}
     </section>
