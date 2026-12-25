@@ -1,4 +1,4 @@
-# DESIGN.md: DompetMungil V 04.00.000 (Zest Fresh Botanical)
+# DESIGN.md: DompetMungil V 04.01.000 (Zest Fresh Botanical)
 
 ## Design Read
 Reading this as: Zest Fresh Botanical personal and family finance web app (crisp emerald surfaces, energetic zest lime accent paired with dark forest ink, coral outflow highlights, tactile spring motion, and studio-grade layered vector mascots), dial **ENERGY 3 / RHYTHM 2 / MOTION 3**.
@@ -50,6 +50,11 @@ Event-driven, tactile, zero infinite loops:
 
 ## Major Decision Log (R-31)
 1. **Zest Fresh Botanical + Zest Lime paired with Dark Ink**: Delivers energetic modern personality while guaranteeing >11:1 contrast on accent surfaces.
-2. **Studio Layered Vector SVG Mascots with `$props.id()`**: Eliminates external raster weight (<15KB) and avoids gradient ID collisions across multi-mascot pickers.
+2. **Studio Layered Vector SVG Mascots with unique gradient IDs**: Eliminates external raster weight (<15KB) and avoids gradient ID collisions across multi-mascot pickers.
 3. **5-Slot Dock + Header Impor/Cetak**: Keeps mobile bottom navigation thumb-friendly and uncluttered while preserving fast access to Smart Bank Import and A4 Print Studio.
 4. **Real Comparison Guardrails on Trend Chart**: Computes month-over-month Naik/Turun percentages only when the baseline month has real non-zero data (R-17).
+5. **Interactive Category Pie/Donut Chart (Beranda & Rencana)**: Uses real month expense totals with highest-spending category callout and budget progress comparison in Rencana.
+6. **Collapsible Weekly Grouped Chart in Transaksi**: Hidden by default behind "Tampilkan Grafik Mingguan" to keep transaction scanning fast; groups M1 to M5 consistently with Beranda and cross-filters the list.
+7. **R-37 Explicit Direction Override (Subtle Mascot Idle Animation)**: User explicitly requested gentle CSS idle animation (`bob`/`float`) on fallback mascot avatars inside `<MascotCompanion />`, blended into Starlight (`#0e1412`) and Light frames, strictly disabled under `prefers-reduced-motion: reduce`.
+8. **A4 Print Studio Reflow**: Dedicated `@media print` with dynamic Portrait/Landscape `@page` sizing, `table-layout: fixed`, column percentages, wrapped descriptions, repeating headers, and `break-inside: avoid` on rows, KPI cards, and charts.
+

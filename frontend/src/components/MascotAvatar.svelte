@@ -11,6 +11,7 @@
     mood = 'calm',
     size = 64,
     pulse = 0,
+    idle = false,
   } = $props();
 
   const uid = `dm_m_${++mascotUidCounter}`;
@@ -64,6 +65,7 @@
   viewBox="0 0 80 80"
   fill="none"
   aria-hidden="true"
+  class={idle ? 'mascot-idle' : ''}
   style="transform: translateY({hopY.current}px) rotate({tiltDeg.current}deg); transform-origin: 40px 58px; will-change: transform;"
 >
   <defs>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dompetmungil-v4';
+const CACHE_NAME = 'dompetmungil-v4-1';
 const SHELL_URLS = ['./', './index.html', './manifest.json', './favicon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -23,6 +23,22 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+
+  // User-customizable mascot manifest & media: network-first so new files show immediately
+  if (url.pathname.includes('/assets/mascots/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
 
   // Hashed build assets (JS chunks including xlsx/pdfjs, CSS, fonts): cache-first
   if (url.pathname.includes('/assets/')) {

@@ -11,6 +11,8 @@
   } from '../lib/store.svelte.js';
   import RupiahInput from '../components/RupiahInput.svelte';
   import Icon from '../components/Icon.svelte';
+  import MascotCompanion from '../components/MascotCompanion.svelte';
+  import CategoryPieChart from '../components/CategoryPieChart.svelte';
 
   const months = recentMonths(6);
 
@@ -196,6 +198,14 @@
       </select>
     </div>
   </div>
+
+  <MascotCompanion mascotId={dm.mascot} activeTab="planning" variant="strip" />
+
+  <CategoryPieChart
+    title="Distribusi Pengeluaran &amp; Perbandingan Anggaran"
+    showBudgetComparison={true}
+    showActionLink={false}
+  />
 
   <!-- Monthly Category Budgets -->
   <section class="card-surface p-5 sm:p-6 space-y-4" aria-label="Anggaran bulanan">

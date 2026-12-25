@@ -13,6 +13,7 @@ import {
 
 const MODE_STORAGE_KEY = 'dm_storage_mode';
 const THEME_STORAGE_KEY = 'dm_theme';
+const MASCOT_STORAGE_KEY = 'dm_selected_mascot';
 const PRIVACY_STORAGE_KEY = 'dm_hide_amounts';
 
 export function currentMonthStr() {
@@ -174,6 +175,23 @@ export function triggerMascotReaction() {
   dm.mascotPulse += 1;
 }
 
+export async function setMascot(id) {
+  const valid = ['usagi', 'yuzu', 'mochi', 'kibo', 'bambu'];
+  const next = valid.includes(id) ? id : 'mochi';
+  dm.mascot = next;
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(MASCOT_STORAGE_KEY, next);
+  }
+  triggerMascotReaction();
+  if (dm.mode === 'local' || dm.mode === 'server') {
+    try {
+      await activeApi().saveSettings({ mascot: next });
+    } catch {
+      // Non-blocking: localStorage keeps instant cross-tab sync
+    }
+  }
+}
+
 export function getCompanionInsight() {
   const totalTx = dm.transactions.length;
   const { month_income, month_expense, bills_due_count } = dm.overview;
@@ -288,7 +306,15 @@ export async function refreshAll() {
     dm.rules = Array.isArray(rules) ? rules : [];
     dm.settings = { ...dm.settings, ...(settings || {}) };
 
-    if (settings?.mascot) dm.mascot = settings.mascot;
+    const savedLocalMascot = typeof localStorage !== 'undefined' ? localStorage.getItem(MASCOT_STORAGE_KEY) : null;
+    if (savedLocalMascot) {
+      dm.mascot = savedLocalMascot;
+    } else if (settings?.mascot) {
+      dm.mascot = settings.mascot === 'leaf' ? 'mochi' : settings.mascot;
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(MASCOT_STORAGE_KEY, dm.mascot);
+      }
+    }
     if (settings?.theme && !localStorage.getItem(THEME_STORAGE_KEY)) {
       applyThemeDom(settings.theme);
     }
@@ -374,6 +400,8 @@ export async function logoutToLocal() {
 export async function initApp() {
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || 'light';
   applyThemeDom(savedTheme);
+  const savedMascot = localStorage.getItem(MASCOT_STORAGE_KEY);
+  if (savedMascot) dm.mascot = savedMascot === 'leaf' ? 'mochi' : savedMascot;
   dm.hideAmounts = localStorage.getItem(PRIVACY_STORAGE_KEY) === '1';
 
   window.addEventListener('dm:unauthorized', () => {

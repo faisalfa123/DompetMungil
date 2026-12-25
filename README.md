@@ -1,4 +1,4 @@
-# DompetMungil (V 04.00.000)
+# DompetMungil (V 04.01.000)
 
 Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Zest Fresh Botanical** yang segar, ekspresif, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dalam **satu file binary tunggal** (*all-in-one static binary*).
 

@@ -9,11 +9,11 @@
     getCompanionInsight,
     navigate,
     openTxModal,
-    triggerMascotReaction,
     refreshAll,
   } from '../lib/store.svelte.js';
   import AnimatedNumber from '../components/AnimatedNumber.svelte';
-  import MascotAvatar from '../components/MascotAvatar.svelte';
+  import MascotCompanion from '../components/MascotCompanion.svelte';
+  import CategoryPieChart from '../components/CategoryPieChart.svelte';
   import GhostQuickEntry from '../components/GhostQuickEntry.svelte';
   import CashflowCalendar from '../components/CashflowCalendar.svelte';
   import CashflowChart from '../components/CashflowChart.svelte';
@@ -21,29 +21,6 @@
 
   const months = recentMonths(6);
   const insight = $derived(getCompanionInsight());
-
-  const monthExpenseCats = $derived.by(() => {
-    const sums = {};
-    let total = 0;
-    for (const tx of dm.transactions) {
-      if (tx.type !== 'expense' || !String(tx.date || '').startsWith(dm.month)) continue;
-      const amt = Number(tx.amount) || 0;
-      total += amt;
-      sums[tx.category_id] = (sums[tx.category_id] || 0) + amt;
-    }
-    return Object.entries(sums)
-      .map(([catId, amount]) => {
-        const cat = dm.categories.find((c) => c.id === catId);
-        return {
-          id: catId,
-          name: cat?.name || 'Lainnya',
-          amount,
-          pct: total > 0 ? Math.round((amount / total) * 100) : 0,
-        };
-      })
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5);
-  });
 
   const latestTransactions = $derived(dm.transactions.slice(0, 5));
 
@@ -160,44 +137,17 @@
     </section>
 
     <!-- Studio Mascot Companion Card -->
-    <section class="min-w-0 card-tonal p-5 sm:p-6 flex flex-col justify-between gap-4" aria-label="Pendamping keuangan">
-      <div class="flex items-start gap-3.5">
-        <button
-          type="button"
-          onclick={triggerMascotReaction}
-          aria-label="Sapa pendamping DompetMungil"
-          class="shrink-0 rounded-2xl p-1 hover:bg-[var(--bg-subtle)] transition-transform active:scale-95"
-        >
-          <MascotAvatar mascot={dm.mascot} mood={insight.mood} size={74} pulse={dm.mascotPulse} />
-        </button>
-        <div class="min-w-0">
-          <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5
-            {insight.mood === 'careful'
-              ? 'bg-[var(--secondary-soft)] text-[var(--on-secondary-soft)]'
-              : 'bg-[var(--zest)] text-[var(--on-zest)]'}">
-            {insight.mood === 'careful' ? 'Perlu Perhatian' : insight.mood === 'happy' ? 'Kondisi Sehat' : 'Siap Membantu'}
-          </span>
-          <h2 class="text-base font-bold leading-snug">{insight.title}</h2>
-        </div>
-      </div>
-
-      <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
-        {insight.body}
-      </p>
-
-      <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] gap-2">
-        <span class="text-xs text-[var(--text-muted)]">
-          Memori pemilah: <strong class="num">{Object.keys(dm.classifierMemory.merchants || {}).length}</strong> merchant
-        </span>
-        <button
-          type="button"
-          onclick={() => navigate(insight.ctaRoute)}
-          class="btn-secondary !min-h-[38px] !px-3.5 text-xs shrink-0"
-        >
-          {insight.ctaLabel}
-        </button>
-      </div>
-    </section>
+    <MascotCompanion
+      mascotId={dm.mascot}
+      activeTab="dashboard"
+      variant="card"
+      mood={insight.mood}
+      customTitle={insight.title}
+      customBody={insight.body}
+      ctaLabel={insight.ctaLabel}
+      ctaRoute={insight.ctaRoute}
+      showMemoryMeta={true}
+    />
   </div>
 
   <!-- Ghost Quick Entry Bar -->
@@ -212,42 +162,9 @@
       <CashflowChart />
     </div>
 
-    <section class="lg:col-span-2 min-w-0 card-surface p-5 sm:p-6 flex flex-col justify-between gap-4" aria-label="Proporsi pengeluaran kategori">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold tracking-tight">Pos Pengeluaran Terbesar</h2>
-          <p class="text-xs text-[var(--text-muted)]">Berdasarkan catatan nyata bulan terpilih</p>
-        </div>
-        <button type="button" onclick={() => navigate('planning')} class="text-xs font-semibold text-[var(--primary)] hover:underline min-h-[36px]">
-          Atur Batas
-        </button>
-      </div>
-
-      {#if dm.loading}
-        <p class="text-sm text-[var(--text-muted)] py-6 text-center">Menghitung rincian kategori...</p>
-      {:else if monthExpenseCats.length === 0}
-        <div class="rounded-2xl bg-[var(--bg-low)] border border-dashed border-[var(--border-subtle)] p-6 text-center my-auto">
-          <p class="text-sm font-semibold mb-1">Belum ada pengeluaran bulan ini</p>
-          <p class="text-xs text-[var(--text-muted)]">Catat pengeluaran atau impor mutasi agar distribusi kategori langsung terlihat.</p>
-        </div>
-      {:else}
-        <div class="space-y-3 my-auto">
-          {#each monthExpenseCats as item}
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs sm:text-sm">
-                <span class="font-semibold text-[var(--text-primary)] truncate pr-2">{item.name}</span>
-                <span class="num text-[var(--text-secondary)] shrink-0">
-                  {formatRupiah(item.amount, dm.hideAmounts)} ({item.pct}%)
-                </span>
-              </div>
-              <div class="h-2 rounded-full bg-[var(--bg-low)] overflow-hidden">
-                <div class="h-full rounded-full bg-[var(--secondary)]" style="width: {item.pct}%"></div>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </section>
+    <div class="lg:col-span-2 min-w-0">
+      <CategoryPieChart title="Distribusi Pengeluaran" showActionLink={true} />
+    </div>
   </div>
 
   <!-- Wallets + Latest Transactions -->

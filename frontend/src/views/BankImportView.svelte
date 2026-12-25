@@ -8,6 +8,7 @@
     refreshAll,
     learnTxCorrection,
     triggerMascotReaction,
+    navigate,
     toast,
   } from '../lib/store.svelte.js';
   import {
@@ -19,6 +20,7 @@
   } from '../lib/bank-parser.js';
   import { SAMPLE_STATEMENT_TEXT } from '../lib/smart-classifier.js';
   import Icon from '../components/Icon.svelte';
+  import MascotCompanion from '../components/MascotCompanion.svelte';
 
   let sourceTab = $state('file'); // 'file' | 'paste'
   let bankId = $state('auto');
@@ -34,6 +36,7 @@
   let busy = $state(false);
   let errorMsg = $state('');
   let statusMsg = $state('');
+  let lastImportResult = $state(null);
 
   let parsedItems = $state([]);
   let reviewTab = $state('all'); // 'all' | 'review' | 'high' | 'transfer' | 'duplicate'
@@ -67,6 +70,7 @@
     statusMsg = '';
     needsPdfPassword = false;
     batchPropagateHint = null;
+    lastImportResult = null;
     fileName = file.name;
 
     try {
@@ -133,6 +137,7 @@
     errorMsg = '';
     statusMsg = '';
     batchPropagateHint = null;
+    lastImportResult = null;
     try {
       parsedItems = await parseRawTextMutasi(src, buildContext());
       if (parsedItems.length === 0) {
@@ -245,6 +250,13 @@
       const res = await activeApi().syncBatch(batch);
       await refreshAll();
       triggerMascotReaction();
+      const dupesSkipped = parsedItems.filter((x) => x.duplicate).length;
+      lastImportResult = {
+        savedCount: Number(res?.inserted ?? chosen.length),
+        skippedCount: Number(res?.skipped ?? dupesSkipped),
+        walletName: selectedWalletName,
+        fileName: fileName || 'Teks mutasi',
+      };
       toast(res.message || `${chosen.length} transaksi berhasil diimpor.`, 'success');
       parsedItems = [];
       statusMsg = res.message || `${chosen.length} transaksi disimpan.`;
@@ -300,10 +312,12 @@
     </span>
   </div>
 
+  <MascotCompanion mascotId={dm.mascot} activeTab="import" variant="strip" />
+
   <!-- Top Workbench: Source + Preview Summary -->
   <div class="grid lg:grid-cols-5 gap-5 items-start">
     <!-- Panel 1: Bank Profile + File/Paste Source -->
-    <section class="lg:col-span-3 card-surface p-5 sm:p-6 space-y-4" aria-label="Pilih bank dan unggah mutasi">
+    <section class="lg:col-span-3 min-w-0 card-surface p-4 sm:p-6 space-y-4 overflow-hidden" aria-label="Pilih bank dan unggah mutasi">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base sm:text-lg font-bold">1. Sumber Bank &amp; File Mutasi</h2>
         <button type="button" onclick={loadSampleMutasi} class="text-xs font-semibold text-[var(--primary)] hover:underline min-h-[36px]">
@@ -328,8 +342,8 @@
         {/each}
       </div>
 
-      <div class="grid sm:grid-cols-2 gap-3">
-        <div>
+      <div class="grid sm:grid-cols-2 gap-3 min-w-0">
+        <div class="min-w-0">
           <label for="imp-wallet" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Masukkan ke Dompet / Rekening</label>
           <select id="imp-wallet" class="input-control w-full" bind:value={targetAccountId}>
             {#each dm.accounts as acc}
@@ -338,7 +352,7 @@
           </select>
         </div>
 
-        <div class="flex items-end">
+        <div class="flex items-end min-w-0">
           <div class="grid grid-cols-2 w-full p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)]" role="tablist">
             <button
               type="button"
@@ -370,19 +384,19 @@
           aria-label="Zona seret dan lepas file mutasi"
           ondragover={(e) => e.preventDefault()}
           ondrop={(e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) processFile(f); }}
-          class="rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-low)] p-6 text-center space-y-3"
+          class="min-w-0 rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-low)] p-4 sm:p-6 text-center space-y-3 overflow-hidden"
         >
           <div class="mx-auto w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--on-primary-soft)] flex items-center justify-center">
             <Icon name="upload" size={24} />
           </div>
-          <div>
-            <p class="text-sm font-bold">Seret file mutasi (.csv, .xlsx, .xls, .pdf) ke sini</p>
-            <p class="text-xs text-[var(--text-muted)] mt-1">
+          <div class="min-w-0">
+            <p class="text-sm font-bold leading-snug">Seret file mutasi (.csv, .xlsx, .xls, .pdf) ke sini</p>
+            <p class="text-xs text-[var(--text-muted)] mt-1 break-all [overflow-wrap:anywhere]">
               {fileName ? `File terakhir: ${fileName}` : 'Mendukung e-Statement PDF ber-password dan tetap jalan saat offline'}
             </p>
           </div>
           <div>
-            <label for="imp-file" class="btn-primary !min-h-[42px] inline-flex">
+            <label for="imp-file" class="btn-primary !min-h-[42px] inline-flex max-w-full text-center">
               <Icon name="file" size={16} />
               <span>Pilih File dari Perangkat</span>
             </label>
@@ -405,13 +419,13 @@
               Masukkan Kata Sandi PDF e-Statement
             </label>
             <div class="flex flex-wrap gap-2">
-              <input id="imp-pdf-pw" type="password" required class="input-control flex-1 min-w-[180px]" bind:value={pdfPassword} placeholder="Misal: DDMMYYYY" />
+              <input id="imp-pdf-pw" type="password" required class="input-control flex-1 min-w-[160px]" bind:value={pdfPassword} placeholder="Misal: DDMMYYYY" />
               <button type="submit" disabled={busy} class="btn-primary">Buka PDF</button>
             </div>
           </form>
         {/if}
       {:else}
-        <div class="space-y-3">
+        <div class="space-y-3 min-w-0">
           <label for="imp-paste" class="block text-xs font-semibold text-[var(--text-secondary)]">
             Tempel baris mutasi dari aplikasi m-banking atau e-wallet
           </label>
@@ -422,7 +436,7 @@
             bind:value={pasteText}
             placeholder="Contoh:&#10;04/12/2026 QRIS WARUNG BU SITI 38.000 DB&#10;06/12/2026 TARIK TUNAI ATM SPBU 500.000 DB"
           ></textarea>
-          <button type="button" disabled={busy} onclick={() => parsePaste()} class="btn-primary">
+          <button type="button" disabled={busy} onclick={() => parsePaste()} class="btn-primary w-full sm:w-auto">
             <Icon name="brain" size={16} />
             <span>{busy ? 'Menganalisis...' : 'Analisis & Pilah Teks Mutasi'}</span>
           </button>
@@ -433,105 +447,130 @@
         <p class="text-sm font-medium text-[var(--text-secondary)]" aria-live="polite">Sedang membaca dan memilah setiap baris mutasi...</p>
       {/if}
       {#if statusMsg}
-        <p class="text-sm font-semibold text-[var(--primary)]" aria-live="polite">{statusMsg}</p>
+        <p class="text-sm font-semibold text-[var(--primary)] break-words" aria-live="polite">{statusMsg}</p>
       {/if}
       {#if errorMsg}
-        <p class="text-sm font-semibold text-[var(--secondary)]" role="alert">{errorMsg}</p>
+        <p class="text-sm font-semibold text-[var(--secondary)] break-words" role="alert">{errorMsg}</p>
       {/if}
     </section>
 
-    <!-- Panel 2: Summary & Action -->
-    <section class="lg:col-span-2 card-tonal p-5 sm:p-6 space-y-4" aria-label="Ringkasan hasil pemilahan">
-      <div>
-        <h2 class="text-base sm:text-lg font-bold">2. Ringkasan Hasil Pemilahan</h2>
-        <p class="text-xs text-[var(--text-muted)]">
-          Mesin lokal membersihkan kode bank, mendeteksi transfer sendiri, dan menandai duplikat.
-        </p>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5">
-        <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-          <span class="block text-xs text-[var(--text-muted)]">Siap Diimpor</span>
-          <span class="block text-xl font-bold num text-[var(--primary)]">{counts.ready}</span>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-          <span class="block text-xs text-[var(--text-muted)]">Perlu Dicek</span>
-          <span class="block text-xl font-bold num text-[var(--accent)]">{counts.needsReview}</span>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-          <span class="block text-xs text-[var(--text-muted)]">Transfer Sendiri</span>
-          <span class="block text-xl font-bold num text-[var(--text-primary)]">{counts.transfers}</span>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-          <span class="block text-xs text-[var(--text-muted)]">Duplikat Dilewati</span>
-          <span class="block text-xl font-bold num text-[var(--text-muted)]">{counts.dupes}</span>
-        </div>
-      </div>
-
-      {#if rawRows && mapping}
-        <button
-          type="button"
-          onclick={() => (showMapper = !showMapper)}
-          class="btn-secondary w-full !min-h-[40px] text-xs"
-          aria-expanded={showMapper}
-        >
-          {showMapper ? 'Tutup Pemetaan Kolom Manual' : 'Sesuaikan Kolom Tabel Manual'}
-        </button>
-
-        {#if showMapper}
-          <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
-            <div class="grid grid-cols-2 gap-2">
-              <label class="block">
-                <span class="font-semibold block mb-1">Kolom Tanggal</span>
-                <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.dateCol}>
-                  {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
-                    <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
-                  {/each}
-                </select>
-              </label>
-              <label class="block">
-                <span class="font-semibold block mb-1">Kolom Keterangan</span>
-                <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.noteCol}>
-                  {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
-                    <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
-                  {/each}
-                </select>
-              </label>
-              <label class="block">
-                <span class="font-semibold block mb-1">Kolom Debit</span>
-                <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.debitCol}>
-                  <option value={-1}>Tidak Ada</option>
-                  {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
-                    <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
-                  {/each}
-                </select>
-              </label>
-              <label class="block">
-                <span class="font-semibold block mb-1">Kolom Kredit</span>
-                <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.creditCol}>
-                  <option value={-1}>Tidak Ada</option>
-                  {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
-                    <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
-                  {/each}
-                </select>
-              </label>
+    <!-- Panel 2: Summary & Action (or Post-Import Success Card) -->
+    <section class="lg:col-span-2 min-w-0 card-tonal p-4 sm:p-6 space-y-4 overflow-hidden" aria-label="Ringkasan hasil pemilahan">
+      {#if lastImportResult && parsedItems.length === 0}
+        <div class="rounded-2xl bg-[var(--primary-soft)] text-[var(--on-primary-soft)] p-4 sm:p-5 space-y-3 border border-[var(--primary)]/30">
+          <div class="flex items-start gap-3">
+            <span class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0">
+              <Icon name="check" size={18} />
+            </span>
+            <div class="min-w-0">
+              <h2 class="text-base font-bold leading-snug">{lastImportResult.savedCount} Transaksi Tersimpan</h2>
+              <p class="text-xs opacity-90 break-words mt-0.5">
+                Disimpan ke <strong>{lastImportResult.walletName}</strong> ({lastImportResult.skippedCount} duplikat dilewati).
+              </p>
             </div>
-            <button type="button" onclick={reExtractWithManualMapping} class="btn-secondary w-full !min-h-[38px] text-xs">
-              Terapkan Pemetaan Kolom
+          </div>
+          <p class="text-[11px] opacity-85 break-all [overflow-wrap:anywhere]">Sumber: {lastImportResult.fileName}</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick={() => navigate('transactions')} class="btn-primary flex-1 min-w-[140px] !min-h-[42px] text-xs sm:text-sm">
+              Lihat Transaksi
+            </button>
+            <button type="button" onclick={() => { lastImportResult = null; fileName = ''; statusMsg = ''; }} class="btn-secondary !min-h-[42px] text-xs sm:text-sm">
+              Impor Lagi
             </button>
           </div>
-        {/if}
-      {/if}
+        </div>
+      {:else}
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">2. Ringkasan Hasil Pemilahan</h2>
+          <p class="text-xs text-[var(--text-muted)] break-words">
+            Mesin lokal membersihkan kode bank, mendeteksi transfer sendiri, dan menandai duplikat.
+          </p>
+        </div>
 
-      <button
-        type="button"
-        disabled={busy || counts.ready === 0}
-        onclick={confirmImport}
-        class="btn-primary w-full"
-      >
-        <Icon name="check" size={18} />
-        <span>Simpan {counts.ready} Transaksi ke {selectedWalletName}</span>
-      </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="min-w-0 p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+            <span class="block text-xs text-[var(--text-muted)]">Siap Diimpor</span>
+            <span class="block text-xl font-bold num text-[var(--primary)]">{counts.ready}</span>
+          </div>
+          <div class="min-w-0 p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+            <span class="block text-xs text-[var(--text-muted)]">Perlu Dicek</span>
+            <span class="block text-xl font-bold num text-[var(--accent)]">{counts.needsReview}</span>
+          </div>
+          <div class="min-w-0 p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+            <span class="block text-xs text-[var(--text-muted)]">Transfer Sendiri</span>
+            <span class="block text-xl font-bold num text-[var(--text-primary)]">{counts.transfers}</span>
+          </div>
+          <div class="min-w-0 p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+            <span class="block text-xs text-[var(--text-muted)]">Duplikat Dilewati</span>
+            <span class="block text-xl font-bold num text-[var(--text-muted)]">{counts.dupes}</span>
+          </div>
+        </div>
+
+        {#if rawRows && mapping}
+          <button
+            type="button"
+            onclick={() => (showMapper = !showMapper)}
+            class="btn-secondary w-full !min-h-[40px] text-xs"
+            aria-expanded={showMapper}
+          >
+            {showMapper ? 'Tutup Pemetaan Kolom Manual' : 'Sesuaikan Kolom Tabel Manual'}
+          </button>
+
+          {#if showMapper}
+            <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="block min-w-0">
+                  <span class="font-semibold block mb-1">Kolom Tanggal</span>
+                  <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.dateCol}>
+                    {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
+                      <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
+                    {/each}
+                  </select>
+                </label>
+                <label class="block min-w-0">
+                  <span class="font-semibold block mb-1">Kolom Keterangan</span>
+                  <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.noteCol}>
+                    {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
+                      <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
+                    {/each}
+                  </select>
+                </label>
+                <label class="block min-w-0">
+                  <span class="font-semibold block mb-1">Kolom Debit</span>
+                  <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.debitCol}>
+                    <option value={-1}>Tidak Ada</option>
+                    {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
+                      <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
+                    {/each}
+                  </select>
+                </label>
+                <label class="block min-w-0">
+                  <span class="font-semibold block mb-1">Kolom Kredit</span>
+                  <select class="input-control w-full !min-h-[36px] text-xs" bind:value={mapping.creditCol}>
+                    <option value={-1}>Tidak Ada</option>
+                    {#each rawRows[mapping.headerIdx >= 0 ? mapping.headerIdx : 0] || [] as col, cIdx}
+                      <option value={cIdx}>Kolom {cIdx + 1}: {String(col).slice(0, 18)}</option>
+                    {/each}
+                  </select>
+                </label>
+              </div>
+              <button type="button" onclick={reExtractWithManualMapping} class="btn-secondary w-full !min-h-[38px] text-xs">
+                Terapkan Pemetaan Kolom
+              </button>
+            </div>
+          {/if}
+        {/if}
+
+        <button
+          type="button"
+          disabled={busy || counts.ready === 0}
+          onclick={confirmImport}
+          class="btn-primary w-full text-center leading-snug"
+        >
+          <Icon name="check" size={18} />
+          <span class="min-w-0 break-words">Simpan {counts.ready} Transaksi ke {selectedWalletName}</span>
+        </button>
+      {/if}
     </section>
   </div>
 

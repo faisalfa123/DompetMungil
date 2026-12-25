@@ -10,12 +10,14 @@
     logoutToLocal,
     connectToServerSuccess,
     formatRupiah,
+    setMascot,
     toast,
   } from '../lib/store.svelte.js';
   import { serverApi, triggerDownload } from '../lib/api.js';
   import { localApi } from '../lib/local-db.js';
   import { AVAILABLE_ICONS } from '../lib/icons.js';
   import MascotAvatar from '../components/MascotAvatar.svelte';
+  import MascotCompanion from '../components/MascotCompanion.svelte';
   import Icon from '../components/Icon.svelte';
 
   const COMPANIONS = [
@@ -90,13 +92,8 @@
   }
 
   async function selectMascot(id) {
-    dm.mascot = id;
-    try {
-      await activeApi().saveSettings({ mascot: id });
-      toast('Pendamping diganti.', 'success');
-    } catch {
-      // ignore
-    }
+    await setMascot(id);
+    toast('Pendamping diganti.', 'success');
   }
 
   async function setTheme(mode) {
@@ -283,6 +280,8 @@
     <h1 class="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Pengaturan &amp; Otak Pemilah</h1>
     <p class="text-sm text-[var(--text-muted)]">Sesuaikan profil, tampilan, memori pemilah cerdas, dompet, serta pencadangan data.</p>
   </div>
+
+  <MascotCompanion mascotId={dm.mascot} activeTab="settings" variant="strip" />
 
   <!-- Profile + Theme & Mascot -->
   <div class="grid lg:grid-cols-2 gap-5 items-start">

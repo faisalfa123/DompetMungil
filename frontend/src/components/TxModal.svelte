@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import {
     dm,
     activeApi,
@@ -37,29 +37,36 @@
   const noteGhost = $derived(findGhostCompletion(note, learnedNames));
 
   $effect(() => {
-    if (dm.txModal.open) {
-      if (existing) {
-        txType = existing.type || 'expense';
-        amount = Math.round(Number(existing.amount) || 0);
-        date = existing.date || new Date().toISOString().slice(0, 10);
-        accountId = existing.account_id || dm.accounts[0]?.id || '';
-        toAccountId = existing.to_account_id || '';
-        categoryId = existing.category_id || '';
-        note = existing.note || '';
+    const isOpen = dm.txModal.open;
+    const currentTx = dm.txModal.tx;
+    const presetType = dm.txModal.presetType || 'expense';
+    const presetDate = dm.txModal.presetDate || '';
+    if (!isOpen) return;
+
+    untrack(() => {
+      if (currentTx) {
+        txType = currentTx.type || 'expense';
+        amount = Math.round(Number(currentTx.amount) || 0);
+        date = currentTx.date || new Date().toISOString().slice(0, 10);
+        accountId = currentTx.account_id || dm.accounts[0]?.id || '';
+        toAccountId = currentTx.to_account_id || '';
+        categoryId = currentTx.category_id || '';
+        note = currentTx.note || '';
         userPickedCategory = true;
       } else {
-        txType = dm.txModal.presetType || 'expense';
+        txType = presetType;
         amount = 0;
-        date = dm.txModal.presetDate || new Date().toISOString().slice(0, 10);
+        date = presetDate || new Date().toISOString().slice(0, 10);
         accountId = dm.accounts[0]?.id || '';
-        toAccountId = dm.accounts[1]?.id || '';
-        const firstCat = dm.categories.find((c) => c.type === (txType === 'income' ? 'income' : 'expense'));
+        toAccountId = dm.accounts[1]?.id || dm.accounts[0]?.id || '';
+        const catType = presetType === 'income' ? 'income' : 'expense';
+        const firstCat = dm.categories.find((c) => c.type === catType);
         categoryId = firstCat?.id || '';
         note = '';
         userPickedCategory = false;
       }
       errMsg = '';
-    }
+    });
   });
 
   const filteredCategories = $derived(
@@ -196,14 +203,14 @@
       </div>
 
       <!-- Transaction Type Switcher -->
-      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)] mb-5" role="tablist">
+      <div class="relative z-10 grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)] mb-5" role="tablist" aria-label="Jenis transaksi">
         <button
           type="button"
           role="tab"
           aria-selected={txType === 'expense'}
           onclick={() => switchType('expense')}
-          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition-colors
-            {txType === 'expense' ? 'bg-[var(--secondary)] text-[var(--on-secondary)]' : 'text-[var(--text-secondary)]'}"
+          class="min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-colors active:scale-[0.98]
+            {txType === 'expense' ? 'bg-[var(--secondary)] text-[var(--on-secondary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'}"
         >
           Pengeluaran
         </button>
@@ -212,8 +219,8 @@
           role="tab"
           aria-selected={txType === 'income'}
           onclick={() => switchType('income')}
-          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition-colors
-            {txType === 'income' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-secondary)]'}"
+          class="min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-colors active:scale-[0.98]
+            {txType === 'income' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'}"
         >
           Pemasukan
         </button>
@@ -222,8 +229,8 @@
           role="tab"
           aria-selected={txType === 'transfer'}
           onclick={() => switchType('transfer')}
-          class="min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition-colors
-            {txType === 'transfer' ? 'bg-[var(--zest)] text-[var(--on-zest)]' : 'text-[var(--text-secondary)]'}"
+          class="min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-colors active:scale-[0.98]
+            {txType === 'transfer' ? 'bg-[var(--zest)] text-[var(--on-zest)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'}"
         >
           Transfer
         </button>

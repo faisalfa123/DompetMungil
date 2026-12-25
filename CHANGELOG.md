@@ -5,6 +5,21 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.01.000] - 2026-12-24
+
+### Minor Update (YY)
+- **Diagram Pie/Donut Distribusi Pengeluaran (`CategoryPieChart`)**: Ditambahkan di tab **Beranda** (menggantikan batang horizontal) dan **Rencana** (dilengkapi perbandingan terhadap batas anggaran bulanan). Menampilkan persentase, nominal Rupiah, irisan interaktif, dan sorotan khusus **Pengeluaran Terbesar**.
+- **Grafik Mingguan di Tab Transaksi (`WeeklyTxChart`)**: Disembunyikan secara default dan dapat dibuka lewat tombol **"Tampilkan Grafik Mingguan"**. Mengelompokkan pemasukan dan pengeluaran per minggu (`Minggu 1` sampai `Minggu 5`) dalam kotak yang dapat diklik untuk menyaring daftar transaksi sekaligus tombol reset filter.
+- **Maskot Pendamping Beranimasi Lintas Tab (`MascotCompanion`)**: Dipasang di seluruh 6 tab (`Beranda`, `Transaksi`, `Impor Bank`, `Rencana`, `Cetak`, `Pengaturan`) dengan sapaan/tips kontekstual sesuai karakter 5 maskot (`usagi`, `yuzu`, `mochi`, `kibo`, `bambu`). Mendukung aset animasi lokal `/assets/mascots/{mascotId}.gif` (atau `.mp4`/`.webm`) lewat `manifest.json` dengan fallback ke avatar SVG + animasi bob halus, sinkronisasi `localStorage` (`dm_selected_mascot`), bingkai `#0e1412` di mode Starlight, dan dukungan `prefers-reduced-motion`.
+
+### Bug Fixes (ZZZ)
+- **Perbaikan Tombol Jenis Transaksi di Modal (`TxModal`)**: Memperbaiki bug reaktif Svelte 5 `$effect` yang membuat pilihan `Pemasukan` dan `Transfer` kembali ke `Pengeluaran` saat diklik.
+- **Perbaikan Tata Letak Pasca Impor Bank (`BankImportView`)**: Memperbaiki overflow horizontal pada layar seluler untuk nama file panjang (`min-w-0`, `break-all`), pembungkusan tombol simpan, dan menambahkan kartu sukses pasca impor dengan tombol **`Lihat Transaksi`**.
+- **Perbaikan Fitur Cetak A4 (`PrintView` & `@media print`)**: Menambahkan pilihan orientasi **Potret / Lanskap**, aturan `@page` dinamis, `table-layout: fixed`, lebar kolom proporsional `100%`, pengulangan header tabel, `break-inside: avoid`, serta label **`Transfer Dompet`** agar kolom nominal tidak lagi terpotong.
+- **Polesan Visual Starlight & Seluler**: Menyesuaikan `color-scheme: dark` pada checkbox di mode Starlight, meningkatkan keterbacaan `.nav-glass`, menata dua baris nilai ringkas pada tombol minggu `CashflowChart` seluler, serta menonaktifkan cache `immutable` untuk `/assets/mascots/` di server Go dan service worker (`dompetmungil-v4-1`).
+
+---
+
 ## [V 04.00.000] - 2026-12-17
 
 ### Major Update (XX)

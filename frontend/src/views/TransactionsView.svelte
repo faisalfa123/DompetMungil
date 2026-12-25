@@ -11,6 +11,8 @@
     toast,
   } from '../lib/store.svelte.js';
   import Icon from '../components/Icon.svelte';
+  import MascotCompanion from '../components/MascotCompanion.svelte';
+  import WeeklyTxChart from '../components/WeeklyTxChart.svelte';
 
   const months = recentMonths(12);
 
@@ -19,13 +21,28 @@
   let filterType = $state('');
   let filterCat = $state('');
   let filterAcc = $state('');
+  let filterWeek = $state(0); // 0 = all weeks, 1..5 = M1..M5
+  let showWeeklyChart = $state(false);
   let selectedIds = $state(new Set());
   let busy = $state(false);
+
+  const WEEK_LABELS = {
+    1: 'Minggu 1 (Tgl 1-7)',
+    2: 'Minggu 2 (Tgl 8-14)',
+    3: 'Minggu 3 (Tgl 15-21)',
+    4: 'Minggu 4 (Tgl 22-28)',
+    5: 'Minggu 5 (Tgl 29-31)',
+  };
 
   const filtered = $derived.by(() => {
     const q = search.trim().toLowerCase();
     return dm.transactions.filter((tx) => {
       if (filterMonth && !String(tx.date || '').startsWith(filterMonth)) return false;
+      if (filterWeek > 0) {
+        const day = parseInt(String(tx.date || '').slice(8, 10), 10) || 1;
+        const wk = Math.min(5, Math.floor((day - 1) / 7) + 1);
+        if (wk !== filterWeek) return false;
+      }
       if (filterType && tx.type !== filterType) return false;
       if (filterCat && tx.category_id !== filterCat) return false;
       if (filterAcc && tx.account_id !== filterAcc && tx.to_account_id !== filterAcc) return false;
@@ -47,7 +64,9 @@
     return { inc, exp };
   });
 
-  const hasActiveFilter = $derived(Boolean(search.trim() || filterType || filterCat || filterAcc || filterMonth !== ''));
+  const hasActiveFilter = $derived(
+    Boolean(search.trim() || filterType || filterCat || filterAcc || filterWeek > 0 || filterMonth !== '')
+  );
 
   function resetFilters() {
     filterMonth = '';
@@ -55,6 +74,7 @@
     filterType = '';
     filterCat = '';
     filterAcc = '';
+    filterWeek = 0;
   }
 
   function toggleRowSelect(id) {
@@ -128,6 +148,15 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onclick={() => (showWeeklyChart = !showWeeklyChart)}
+        aria-expanded={showWeeklyChart}
+        class="btn-secondary !min-h-[42px] text-xs sm:text-sm"
+      >
+        <Icon name="trendUp" size={16} />
+        <span>{showWeeklyChart ? 'Sembunyikan Grafik Mingguan' : 'Tampilkan Grafik Mingguan'}</span>
+      </button>
       {#if selectedIds.size > 0}
         <button type="button" disabled={busy} onclick={deleteSelected} class="btn-danger !min-h-[42px] text-xs">
           <Icon name="trash" size={16} />
@@ -140,6 +169,17 @@
       </button>
     </div>
   </div>
+
+  <MascotCompanion mascotId={dm.mascot} activeTab="transactions" variant="strip" />
+
+  {#if showWeeklyChart}
+    <WeeklyTxChart
+      month={filterMonth}
+      transactions={dm.transactions}
+      selectedWeek={filterWeek}
+      onSelectWeek={(wk) => (filterWeek = wk)}
+    />
+  {/if}
 
   <!-- Filter Bar -->
   <section class="card-surface p-4 sm:p-5 space-y-3" aria-label="Saringan transaksi">
@@ -197,8 +237,18 @@
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs sm:text-sm">
-      <div class="flex flex-wrap items-center gap-4">
+      <div class="flex flex-wrap items-center gap-3 sm:gap-4">
         <span>Menampilkan <strong class="num">{filtered.length}</strong> transaksi</span>
+        {#if filterWeek > 0}
+          <button
+            type="button"
+            onclick={() => (filterWeek = 0)}
+            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--zest)] text-[var(--on-zest)]"
+          >
+            <span>{WEEK_LABELS[filterWeek]}</span>
+            <Icon name="close" size={12} />
+          </button>
+        {/if}
         <span class="text-[var(--primary)] font-semibold">
           Masuk: <span class="num">+{formatRupiah(summary.inc, dm.hideAmounts)}</span>
         </span>

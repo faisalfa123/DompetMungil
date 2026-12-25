@@ -322,9 +322,12 @@
               : 'bg-[var(--bg-low)] text-[var(--text-secondary)] border-transparent hover:border-[var(--border-subtle)] font-medium'}"
         >
           <span class="block text-xs">{pt.label}</span>
-          <span class="block text-[10px] num truncate opacity-85">
-            {pt.income > 0 || pt.expense > 0 ? `${compactRp(pt.income)}/${compactRp(pt.expense)}` : '0'}
-          </span>
+          {#if pt.income > 0 || pt.expense > 0}
+            <span class="block text-[9px] sm:text-[10px] leading-tight num opacity-90 whitespace-nowrap">+{compactRp(pt.income)}</span>
+            <span class="block text-[9px] sm:text-[10px] leading-tight num opacity-80 whitespace-nowrap">-{compactRp(pt.expense)}</span>
+          {:else}
+            <span class="block text-[10px] num opacity-70">0</span>
+          {/if}
         </button>
       {/each}
     </div>

@@ -242,7 +242,9 @@ func main() {
 		if cleanPath != "" && cleanPath != "." {
 			if f, err := subFS.Open(cleanPath); err == nil {
 				f.Close()
-				if strings.HasPrefix(cleanPath, "assets/") {
+				if strings.HasPrefix(cleanPath, "assets/mascots/") {
+					w.Header().Set("Cache-Control", "no-cache")
+				} else if strings.HasPrefix(cleanPath, "assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 				} else if cleanPath == "sw.js" || cleanPath == "index.html" {
 					w.Header().Set("Cache-Control", "no-cache")
