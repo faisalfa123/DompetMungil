@@ -68,14 +68,43 @@ jobs:
           name: keuangan-keluarga-binaries
           path: dist/*
 
-      - name: Release Latest Rolling Tag & Release
+      - name: Determine Release Version & Tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="$(echo "$TAG" | sed -E 's/^([vV])([0-9])/\1 \2/')"
+          else
+            VERSION="$(grep -oE 'const appVersion = "[^"]+"' selfservice.go | sed -E 's/.*"([^"]+)"/\1/')"
+            if [ -z "$VERSION" ]; then
+              echo "ERROR: Could not read appVersion from selfservice.go"
+              exit 1
+            fi
+            TAG="$(echo "$VERSION" | tr -d ' ')"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Detected release: ${VERSION} (tag: ${TAG})"
+
+      - name: Publish Versioned GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: "Dompet Mungil Latest Build"
-          body: "Automated continuous build for ARM64 (Amlogic/Odroid C2), ARMv7, and x86_64."
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: "DompetMungil ${{ steps.meta.outputs.version }}"
+          body: |
+            Rilis resmi **DompetMungil ${{ steps.meta.outputs.version }}** (All-in-One Static Binary + Wizard TUI).
+
+            ### Binary Multi-Arsitektur
+            - `keuangan-server-linux-aarch64` / `dompetmungil-linux-arm64` (Odroid C2 / STB HG680P 64-bit)
+            - `keuangan-server-linux-armv7l` (STB 32-bit / Raspberry Pi 32-bit)
+            - `keuangan-server-linux-x86_64` (x86_64 Desktop / VPS)
+            - `checksums.txt` (SHA256 verification)
           files: dist/*
           draft: false
           prerelease: false
+          make_latest: "true"
+          generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
