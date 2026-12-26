@@ -22,6 +22,7 @@
   let filterCat = $state('');
   let filterAcc = $state('');
   let filterWeek = $state(0); // 0 = all weeks, 1..5 = M1..M5
+  let filterDate = $state(''); // '' or YYYY-MM-DD for single-day filter
   let showWeeklyChart = $state(false);
   let selectedIds = $state(new Set());
   let busy = $state(false);
@@ -38,7 +39,8 @@
     const q = search.trim().toLowerCase();
     return dm.transactions.filter((tx) => {
       if (filterMonth && !String(tx.date || '').startsWith(filterMonth)) return false;
-      if (filterWeek > 0) {
+      if (filterDate && String(tx.date || '') !== filterDate) return false;
+      if (!filterDate && filterWeek > 0) {
         const day = parseInt(String(tx.date || '').slice(8, 10), 10) || 1;
         const wk = Math.min(5, Math.floor((day - 1) / 7) + 1);
         if (wk !== filterWeek) return false;
@@ -65,7 +67,7 @@
   });
 
   const hasActiveFilter = $derived(
-    Boolean(search.trim() || filterType || filterCat || filterAcc || filterWeek > 0 || filterMonth !== '')
+    Boolean(search.trim() || filterType || filterCat || filterAcc || filterWeek > 0 || filterDate || filterMonth !== '')
   );
 
   function resetFilters() {
@@ -75,6 +77,7 @@
     filterCat = '';
     filterAcc = '';
     filterWeek = 0;
+    filterDate = '';
   }
 
   function toggleRowSelect(id) {
@@ -177,7 +180,9 @@
       month={filterMonth}
       transactions={dm.transactions}
       selectedWeek={filterWeek}
-      onSelectWeek={(wk) => (filterWeek = wk)}
+      selectedDate={filterDate}
+      onSelectWeek={(wk) => { filterWeek = wk; filterDate = ''; }}
+      onSelectDate={(d) => { filterDate = d; if (d) filterWeek = 0; }}
     />
   {/if}
 
@@ -197,7 +202,12 @@
 
       <div>
         <label for="txf-month" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Bulan</label>
-        <select id="txf-month" class="input-control w-full" bind:value={filterMonth}>
+        <select
+          id="txf-month"
+          class="input-control w-full"
+          bind:value={filterMonth}
+          onchange={() => { filterDate = ''; filterWeek = 0; }}
+        >
           <option value="">Semua Bulan</option>
           {#each months as m}
             <option value={m.value}>{m.label}</option>
@@ -239,7 +249,16 @@
     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs sm:text-sm">
       <div class="flex flex-wrap items-center gap-3 sm:gap-4">
         <span>Menampilkan <strong class="num">{filtered.length}</strong> transaksi</span>
-        {#if filterWeek > 0}
+        {#if filterDate}
+          <button
+            type="button"
+            onclick={() => (filterDate = '')}
+            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--zest)] text-[var(--on-zest)]"
+          >
+            <span>{formatShortDate(filterDate)}</span>
+            <Icon name="close" size={12} />
+          </button>
+        {:else if filterWeek > 0}
           <button
             type="button"
             onclick={() => (filterWeek = 0)}

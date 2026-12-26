@@ -137,7 +137,7 @@ func (h *APIHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	status := ServerStatus{
 		Status:          "operational",
-		Version:         "V 04.01.000",
+		Version:         "V 04.02.000",
 		ServerUptime:    int64(time.Since(h.startTime).Seconds()),
 		MemoryFootprint: "< 15MB",
 		OOMRecovered:    true,
@@ -724,6 +724,48 @@ func (h *APIHandler) handleSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	type existingCandidate struct {
+		id         string
+		clientTxID string
+		accountID  string
+		txType     string
+		amount     float64
+		normNote   string
+		used       bool
+	}
+	datePools := make(map[string][]*existingCandidate)
+	loadDatePool := func(date string) []*existingCandidate {
+		if pool, ok := datePools[date]; ok {
+			return pool
+		}
+		pool := make([]*existingCandidate, 0)
+		rows, err := h.db.GetConn().Query(`
+			SELECT id, COALESCE(client_tx_id, ''), account_id, type, amount, COALESCE(note_enc, '')
+			FROM transactions
+			WHERE date = ?
+		`, date)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var id, cid, acc, txType, noteEnc string
+				var amt float64
+				if scanErr := rows.Scan(&id, &cid, &acc, &txType, &amt, &noteEnc); scanErr == nil {
+					notePlain := h.db.DecryptNote(noteEnc)
+					pool = append(pool, &existingCandidate{
+						id:         id,
+						clientTxID: cid,
+						accountID:  acc,
+						txType:     txType,
+						amount:     amt,
+						normNote:   normalizeNoteForDedup(notePlain),
+					})
+				}
+			}
+		}
+		datePools[date] = pool
+		return pool
+	}
+
 	syncedCount := 0
 	skippedCount := 0
 	for _, item := range req.Batch {
@@ -733,6 +775,40 @@ func (h *APIHandler) handleSync(w http.ResponseWriter, r *http.Request) {
 		var exists int
 		_ = h.db.GetConn().QueryRow("SELECT COUNT(*) FROM transactions WHERE client_tx_id = ?", item.ClientTxID).Scan(&exists)
 		if exists > 0 {
+			skippedCount++
+			for _, cand := range loadDatePool(item.Date) {
+				if !cand.used && cand.clientTxID == item.ClientTxID {
+					cand.used = true
+					break
+				}
+			}
+			continue
+		}
+
+		// Layer 2: semantic same-date/amount/wallet/merchant match against unconsumed existing rows
+		itemNorm := normalizeNoteForDedup(item.Note)
+		pool := loadDatePool(item.Date)
+		matchedSemantic := false
+		for _, cand := range pool {
+			if cand.used {
+				continue
+			}
+			if !sameRoundedAmount(cand.amount, item.Amount) {
+				continue
+			}
+			if !compatibleTxDirection(cand.txType, item.Type) {
+				continue
+			}
+			if item.AccountID != "" && cand.accountID != "" && cand.accountID != item.AccountID {
+				continue
+			}
+			if isSameMerchantNote(itemNorm, cand.normNote) {
+				cand.used = true
+				matchedSemantic = true
+				break
+			}
+		}
+		if matchedSemantic {
 			skippedCount++
 			continue
 		}
@@ -747,6 +823,16 @@ func (h *APIHandler) handleSync(w http.ResponseWriter, r *http.Request) {
 
 		if err == nil {
 			h.applyBalanceDelta(item.Type, item.AccountID, item.ToAccountID, item.Amount, 1)
+			// Mark newly inserted row inside pool as used so same-batch legitimate duplicates aren't blocked by each other
+			datePools[item.Date] = append(datePools[item.Date], &existingCandidate{
+				id:         txID,
+				clientTxID: item.ClientTxID,
+				accountID:  item.AccountID,
+				txType:     item.Type,
+				amount:     item.Amount,
+				normNote:   itemNorm,
+				used:       true,
+			})
 			syncedCount++
 		}
 	}

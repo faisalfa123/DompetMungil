@@ -252,8 +252,8 @@
       triggerMascotReaction();
       const dupesSkipped = parsedItems.filter((x) => x.duplicate).length;
       lastImportResult = {
-        savedCount: Number(res?.inserted ?? chosen.length),
-        skippedCount: Number(res?.skipped ?? dupesSkipped),
+        savedCount: Number(res?.synced_count ?? res?.inserted ?? chosen.length),
+        skippedCount: Number(res?.skipped_count ?? res?.skipped ?? dupesSkipped),
         walletName: selectedWalletName,
         fileName: fileName || 'Teks mutasi',
       };
@@ -653,7 +653,11 @@
                     {/if}
                     {#if item.duplicate}
                       <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                        Duplikat
+                        Duplikat Dilewati
+                      </span>
+                    {:else if item.possibleDuplicate}
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--on-accent-soft)]">
+                        Mirip di Tgl Sama
                       </span>
                     {:else}
                       <span

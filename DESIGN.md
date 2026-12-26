@@ -1,4 +1,4 @@
-# DESIGN.md: DompetMungil V 04.01.000 (Zest Fresh Botanical)
+# DESIGN.md: DompetMungil V 04.02.000 (Zest Fresh Botanical)
 
 ## Design Read
 Reading this as: Zest Fresh Botanical personal and family finance web app (crisp emerald surfaces, energetic zest lime accent paired with dark forest ink, coral outflow highlights, tactile spring motion, and studio-grade layered vector mascots), dial **ENERGY 3 / RHYTHM 2 / MOTION 3**.
@@ -54,7 +54,9 @@ Event-driven, tactile, zero infinite loops:
 3. **5-Slot Dock + Header Impor/Cetak**: Keeps mobile bottom navigation thumb-friendly and uncluttered while preserving fast access to Smart Bank Import and A4 Print Studio.
 4. **Real Comparison Guardrails on Trend Chart**: Computes month-over-month Naik/Turun percentages only when the baseline month has real non-zero data (R-17).
 5. **Interactive Category Pie/Donut Chart (Beranda & Rencana)**: Uses real month expense totals with highest-spending category callout and budget progress comparison in Rencana.
-6. **Collapsible Weekly Grouped Chart in Transaksi**: Hidden by default behind "Tampilkan Grafik Mingguan" to keep transaction scanning fast; groups M1 to M5 consistently with Beranda and cross-filters the list.
-7. **R-37 Explicit Direction Override (Subtle Mascot Idle Animation)**: User explicitly requested gentle CSS idle animation (`bob`/`float`) on fallback mascot avatars inside `<MascotCompanion />`, blended into Starlight (`#0e1412`) and Light frames, strictly disabled under `prefers-reduced-motion: reduce`.
+6. **Collapsible Weekly Daily Line Chart in Transaksi**: Hidden by default behind "Tampilkan Grafik Mingguan"; each week box (M1 to M5) renders its own normalized dual daily line chart (Masuk/Keluar per tanggal) with clickable week and single-day filters.
+7. **R-37 Explicit Direction Override (Character-Specific Living Mascot Animations)**: User explicitly requested lively, distinct idle animations matching each mascot's character (Mochi ear twitch + tail + whiskers + coin; Kibo bouncy tail wag + ears + bandana; Yuzu zen sway + bobbing citrus + rising steam; Usagi alternating floppy ears + nose twitch + bunny hop; Bambu waddle + swaying sprout) plus click burst particles, strictly disabled under `prefers-reduced-motion: reduce`.
 8. **A4 Print Studio Reflow**: Dedicated `@media print` with dynamic Portrait/Landscape `@page` sizing, `table-layout: fixed`, column percentages, wrapped descriptions, repeating headers, and `break-inside: avoid` on rows, KPI cards, and charts.
+9. **Multi-Layer Bank Import Deduplication (Frontend + Local DB + Go SQLite)**: Combines exact `client_tx_id`, consumption-pooled semantic matching (`date + amount + direction + wallet + normalized merchant`) across PDF/CSV/Excel/manual entries, and soft `"Mirip di Tgl Sama"` warnings when amount matches but merchant differs.
+
 

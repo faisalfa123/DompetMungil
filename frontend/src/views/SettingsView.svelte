@@ -346,7 +346,7 @@
                 ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--on-primary-soft)]'
                 : 'bg-[var(--bg-low)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'}"
           >
-            <MascotAvatar mascot={comp.id} mood={active ? 'happy' : 'calm'} size={46} />
+            <MascotAvatar mascot={comp.id} mood={active ? 'happy' : 'calm'} size={46} idle={true} />
             <span class="text-xs font-semibold">{comp.name}</span>
           </button>
         {/each}

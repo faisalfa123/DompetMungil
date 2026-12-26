@@ -83,4 +83,54 @@ describe('bank-parser Indonesian statement parsing', () => {
     expect(txs[0].amount).toBe(375000);
     expect(txs[0].category_id).toBe('cat_tagihan');
   });
+
+  it('skips cross-format and manual-entry duplicates on the same date while flagging different merchants', async () => {
+    const existingTxs = [
+      {
+        id: 'tx_manual_1',
+        client_tx_id: 'tx_random_manual',
+        account_id: 'acc_bank',
+        date: '2026-12-14',
+        type: 'expense',
+        amount: 25000,
+        note: 'Kopi Kenangan',
+      },
+      {
+        id: 'tx_manual_2',
+        client_tx_id: 'tx_random_manual_2',
+        account_id: 'acc_bank',
+        date: '2026-12-15',
+        type: 'expense',
+        amount: 50000,
+        note: 'Warteg Bahari',
+      },
+    ];
+
+    const statement = [
+      'Periode: Desember 2026',
+      '14/12 QRIS BRIMO KOPI KENANGAN 123456789 25.000 DB',
+      '14/12 QRIS KOPI KENANGAN 25.000 DB',
+      '15/12 QRIS TOKO BUKU MERDEKA 50.000 DB',
+    ].join('\n');
+
+    const txs = await parseRawTextMutasi(statement, {
+      categories: CATEGORIES,
+      existingIds: new Set(['tx_random_manual', 'tx_random_manual_2']),
+      existingTxs,
+      sourceAccountId: 'acc_bank',
+    });
+
+    expect(txs).toHaveLength(3);
+    // First coffee matches manual entry semantically -> duplicate skipped!
+    expect(txs[0].duplicate).toBe(true);
+    expect(txs[0].selected).toBe(false);
+    // Second legitimate coffee on same day -> NOT skipped (pool consumed by row 1)!
+    // Note: row 2 matches same-day/amount pool? Wait, existingTxs only had 1 coffee on 14th, so row 2 is fresh & NOT flagged!
+    expect(txs[1].duplicate).toBe(false);
+    expect(txs[1].selected).toBe(true);
+    // Different merchant with same date & amount -> kept selected with soft warning!
+    expect(txs[2].duplicate).toBe(false);
+    expect(txs[2].possibleDuplicate).toBe(true);
+    expect(txs[2].selected).toBe(true);
+  });
 });

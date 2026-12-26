@@ -406,9 +406,51 @@ export async function parseRawTextMutasi(text, context = {}) {
   return finalizeParsedBatch(rawItems, existingIds, context);
 }
 
+const DEDUP_NOISE_RE = /\b(qris|qrisms|qristrf|brimo|briva|livin|wondr|mybca|klikbca|trsf|transfer|e-banking|mbanking|pembayaran|bayar|ke|dari|via|atm|db|dr|cr|debit|debet|kredit|credit|id|ref|no|rp|idr|ftscy)\b/gi;
+
+export function normalizeNoteForDedup(note) {
+  return String(note || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(DEDUP_NOISE_RE, ' ')
+    .replace(/\b\d{6,}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isSameMerchantNote(normA, normB) {
+  if (!normA && !normB) return true;
+  if (!normA || !normB) return false;
+  if (normA === normB) return true;
+  if (normA.length >= 4 && normB.length >= 4 && (normA.includes(normB) || normB.includes(normA))) {
+    return true;
+  }
+  const tokA = new Set(normA.split(' ').filter((w) => w.length >= 2));
+  const tokB = new Set(normB.split(' ').filter((w) => w.length >= 2));
+  if (tokA.size === 0 || tokB.size === 0) return false;
+  let shared = 0;
+  for (const w of tokA) {
+    if (tokB.has(w)) shared++;
+  }
+  const union = tokA.size + tokB.size - shared;
+  return union > 0 && shared / union >= 0.55;
+}
+
+function compatibleTxDirection(typeA, typeB) {
+  if (typeA === typeB) return true;
+  const outGroup = new Set(['expense', 'transfer']);
+  return outGroup.has(typeA) && outGroup.has(typeB);
+}
+
 async function finalizeParsedBatch(rawItems, existingIds, context) {
   const seenInBatch = new Map();
   const batchContext = { ...context, batch: rawItems };
+  const sourceAccountId = context.sourceAccountId || '';
+  const existingPool = (Array.isArray(context.existingTxs) ? context.existingTxs : []).map((tx) => ({
+    tx,
+    normNote: normalizeNoteForDedup(tx.note || tx.cleanMerchant || ''),
+    used: false,
+  }));
   const results = [];
 
   for (const item of rawItems) {
@@ -419,12 +461,58 @@ async function finalizeParsedBatch(rawItems, existingIds, context) {
 
     const client_tx_id = await fingerprintTx(item.date, item.type, item.amount, item.note, seqIndex);
     const enriched = enrichWithClassifier(item, batchContext);
-    const duplicate = existingIds.has(client_tx_id);
+    const roundedAmt = Math.round(Number(item.amount) || 0);
+    const normItem = normalizeNoteForDedup(enriched.cleanMerchant && enriched.cleanMerchant !== 'Transaksi Bank' ? `${enriched.cleanMerchant} ${item.note}` : item.note);
+    const normRaw = normalizeNoteForDedup(item.note);
+
+    let duplicate = false;
+    let possibleDuplicate = false;
+    let duplicateReason = '';
+
+    // Layer 1: Exact fingerprint ID match
+    if (existingIds.has(client_tx_id)) {
+      duplicate = true;
+      duplicateReason = 'Sudah tersimpan sebelumnya (ID mutasi sama).';
+      const byId = existingPool.find((p) => !p.used && p.tx.client_tx_id === client_tx_id);
+      if (byId) byId.used = true;
+    } else {
+      // Layer 2: Semantic match against unconsumed existing DB transactions (cross-format & manual entries)
+      const sameDayAmtCandidates = existingPool.filter((p) => {
+        if (p.used) return false;
+        if (String(p.tx.date || '') !== String(item.date || '')) return false;
+        if (Math.round(Number(p.tx.amount) || 0) !== roundedAmt) return false;
+        if (!compatibleTxDirection(p.tx.type, enriched.type) && !compatibleTxDirection(p.tx.type, item.type)) return false;
+        if (sourceAccountId && p.tx.account_id && p.tx.account_id !== sourceAccountId) return false;
+        return true;
+      });
+
+      const strongMatch = sameDayAmtCandidates.find((p) =>
+        isSameMerchantNote(normRaw, p.normNote) || isSameMerchantNote(normItem, p.normNote) || isSameMerchantNote(normalizeNoteForDedup(enriched.cleanMerchant), p.normNote)
+      );
+
+      if (strongMatch) {
+        strongMatch.used = true;
+        duplicate = true;
+        duplicateReason = `Duplikat tanggal & nominal dengan "${strongMatch.tx.note || 'transaksi tersimpan'}".`;
+      } else if (sameDayAmtCandidates.length > 0) {
+        // Layer 3: Soft warning when date + amount + wallet match but merchant differs
+        possibleDuplicate = true;
+        const refNote = sameDayAmtCandidates[0].tx.note || 'transaksi tersimpan';
+        duplicateReason = `Mirip di tanggal sama (nominal cocok dengan "${refNote}").`;
+      }
+    }
+
+    const tier = !duplicate && possibleDuplicate && enriched.tier === 'high' ? 'medium' : enriched.tier;
+    const reason = duplicateReason ? `${duplicateReason} ${enriched.reason}`.trim() : enriched.reason;
 
     results.push({
       ...enriched,
+      tier,
+      reason,
       client_tx_id,
       duplicate,
+      possibleDuplicate,
+      duplicateReason,
       selected: !duplicate,
     });
   }

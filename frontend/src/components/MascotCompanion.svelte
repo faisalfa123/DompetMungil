@@ -91,10 +91,20 @@
   let manifest = $state(cachedManifest || {});
   let mediaFailed = $state(false);
   let bouncing = $state(false);
+  let burstKey = $state(0);
   let bounceTimer = null;
+
+  const BURST_COLORS = {
+    mochi: ['#B9F34C', '#F69B90', '#057A44'],
+    kibo: ['#F6B25E', '#B9F34C', '#34D399'],
+    yuzu: ['#F7A828', '#FFE6A8', '#34D399'],
+    usagi: ['#F9B5BC', '#B9F34C', '#FF8A70'],
+    bambu: ['#34D399', '#B9F34C', '#A7F3D0'],
+  };
 
   const resolvedId = $derived(mascotId === 'leaf' || !MASCOT_META[mascotId] ? 'mochi' : mascotId);
   const meta = $derived(MASCOT_META[resolvedId]);
+  const burstPalette = $derived(BURST_COLORS[resolvedId] || BURST_COLORS.mochi);
 
   onMount(async () => {
     manifest = await loadMascotManifest();
@@ -130,12 +140,13 @@
       return;
     }
     bouncing = false;
+    burstKey += 1;
     requestAnimationFrame(() => {
       bouncing = true;
       if (bounceTimer) clearTimeout(bounceTimer);
       bounceTimer = setTimeout(() => {
         bouncing = false;
-      }, 460);
+      }, 480);
     });
   }
 </script>
@@ -146,38 +157,49 @@
     aria-label={`Pendamping keuangan ${meta.name}`}
   >
     <div class="flex items-start gap-3.5 min-w-0">
-      <button
-        type="button"
-        onclick={handleMascotClick}
-        aria-label={`Sapa ${meta.name}`}
-        class="shrink-0 w-[82px] h-[82px] rounded-full p-1 flex items-center justify-center border border-[var(--border-subtle)] overflow-hidden transition-transform active:scale-95 {bouncing ? 'mascot-bounce' : ''}"
-        style="background-color: var(--mascot-frame-bg);"
-      >
-        {#if useCustomMedia}
-          {#if isVideo}
-            <video
-              src={assetSrc}
-              autoplay
-              loop
-              muted
-              playsinline
-              onerror={() => (mediaFailed = true)}
-              class="w-full h-full object-cover rounded-full"
-            ></video>
-          {:else}
-            <img
-              src={assetSrc}
-              alt={meta.name}
-              width="74"
-              height="74"
-              onerror={() => (mediaFailed = true)}
-              class="w-full h-full object-cover rounded-full"
-            />
-          {/if}
-        {:else}
-          <MascotAvatar mascot={resolvedId} {mood} size={74} pulse={dm.mascotPulse} idle={true} />
+      <div class="relative shrink-0">
+        {#if burstKey > 0}
+          {#key burstKey}
+            <div class="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+              <span class="mascot-burst-particle w-2 h-2 rounded-full" style="background: {burstPalette[0]}; --dx: -24px; --dy: -26px;"></span>
+              <span class="mascot-burst-particle w-2.5 h-2.5 rounded-full" style="background: {burstPalette[1]}; --dx: 24px; --dy: -24px;"></span>
+              <span class="mascot-burst-particle w-1.5 h-1.5 rounded-full" style="background: {burstPalette[2]}; --dx: 0px; --dy: -34px;"></span>
+            </div>
+          {/key}
         {/if}
-      </button>
+        <button
+          type="button"
+          onclick={handleMascotClick}
+          aria-label={`Sapa ${meta.name}`}
+          class="w-[82px] h-[82px] rounded-full p-1 flex items-center justify-center border border-[var(--border-subtle)] overflow-hidden transition-transform active:scale-95 {bouncing ? 'mascot-bounce' : ''}"
+          style="background-color: var(--mascot-frame-bg);"
+        >
+          {#if useCustomMedia}
+            {#if isVideo}
+              <video
+                src={assetSrc}
+                autoplay
+                loop
+                muted
+                playsinline
+                onerror={() => (mediaFailed = true)}
+                class="w-full h-full object-cover rounded-full"
+              ></video>
+            {:else}
+              <img
+                src={assetSrc}
+                alt={meta.name}
+                width="74"
+                height="74"
+                onerror={() => (mediaFailed = true)}
+                class="w-full h-full object-cover rounded-full"
+              />
+            {/if}
+          {:else}
+            <MascotAvatar mascot={resolvedId} {mood} size={74} pulse={dm.mascotPulse} idle={true} />
+          {/if}
+        </button>
+      </div>
 
       <div class="min-w-0">
         <span
@@ -220,38 +242,49 @@
     class="no-print min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-low)] px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 overflow-hidden"
     aria-label={`Pesan dari ${meta.name}`}
   >
-    <button
-      type="button"
-      onclick={handleMascotClick}
-      aria-label={`Sapa ${meta.name}`}
-      class="shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full p-0.5 flex items-center justify-center border border-[var(--border-subtle)] overflow-hidden transition-transform active:scale-95 {bouncing ? 'mascot-bounce' : ''}"
-      style="background-color: var(--mascot-frame-bg);"
-    >
-      {#if useCustomMedia}
-        {#if isVideo}
-          <video
-            src={assetSrc}
-            autoplay
-            loop
-            muted
-            playsinline
-            onerror={() => (mediaFailed = true)}
-            class="w-full h-full object-cover rounded-full"
-          ></video>
-        {:else}
-          <img
-            src={assetSrc}
-            alt={meta.name}
-            width="52"
-            height="52"
-            onerror={() => (mediaFailed = true)}
-            class="w-full h-full object-cover rounded-full"
-          />
-        {/if}
-      {:else}
-        <MascotAvatar mascot={resolvedId} {mood} size={50} pulse={dm.mascotPulse} idle={true} />
+    <div class="relative shrink-0">
+      {#if burstKey > 0}
+        {#key burstKey}
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+            <span class="mascot-burst-particle w-1.5 h-1.5 rounded-full" style="background: {burstPalette[0]}; --dx: -18px; --dy: -20px;"></span>
+            <span class="mascot-burst-particle w-2 h-2 rounded-full" style="background: {burstPalette[1]}; --dx: 18px; --dy: -18px;"></span>
+            <span class="mascot-burst-particle w-1.5 h-1.5 rounded-full" style="background: {burstPalette[2]}; --dx: 0px; --dy: -26px;"></span>
+          </div>
+        {/key}
       {/if}
-    </button>
+      <button
+        type="button"
+        onclick={handleMascotClick}
+        aria-label={`Sapa ${meta.name}`}
+        class="w-12 h-12 sm:w-14 sm:h-14 rounded-full p-0.5 flex items-center justify-center border border-[var(--border-subtle)] overflow-hidden transition-transform active:scale-95 {bouncing ? 'mascot-bounce' : ''}"
+        style="background-color: var(--mascot-frame-bg);"
+      >
+        {#if useCustomMedia}
+          {#if isVideo}
+            <video
+              src={assetSrc}
+              autoplay
+              loop
+              muted
+              playsinline
+              onerror={() => (mediaFailed = true)}
+              class="w-full h-full object-cover rounded-full"
+            ></video>
+          {:else}
+            <img
+              src={assetSrc}
+              alt={meta.name}
+              width="52"
+              height="52"
+              onerror={() => (mediaFailed = true)}
+              class="w-full h-full object-cover rounded-full"
+            />
+          {/if}
+        {:else}
+          <MascotAvatar mascot={resolvedId} {mood} size={50} pulse={dm.mascotPulse} idle={true} />
+        {/if}
+      </button>
+    </div>
 
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-1.5 mb-0.5">

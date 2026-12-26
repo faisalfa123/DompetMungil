@@ -320,7 +320,29 @@ export const localApi = {
 
   async syncBatch(batch = []) {
     const s = await loadState();
+    const normNote = (str) => String(str || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\b(qris|qrisms|qristrf|brimo|briva|livin|wondr|mybca|klikbca|trsf|transfer|e-banking|mbanking|pembayaran|bayar|ke|dari|via|atm|db|dr|cr|debit|debet|kredit|credit|id|ref|no|rp|idr|ftscy)\b/gi, ' ')
+      .replace(/\b\d{6,}\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const sameNote = (a, b) => {
+      if (!a && !b) return true;
+      if (!a || !b) return false;
+      if (a === b) return true;
+      if (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a))) return true;
+      const ta = new Set(a.split(' ').filter((w) => w.length >= 2));
+      const tb = new Set(b.split(' ').filter((w) => w.length >= 2));
+      if (!ta.size || !tb.size) return false;
+      let shared = 0;
+      for (const w of ta) if (tb.has(w)) shared++;
+      return shared / (ta.size + tb.size - shared) >= 0.55;
+    };
+    const sameDir = (a, b) => a === b || (a !== 'income' && b !== 'income');
+
     const existing = new Set(s.transactions.map((t) => t.client_tx_id).filter(Boolean));
+    const pool = s.transactions.map((t) => ({ tx: t, norm: normNote(t.note), used: false }));
     let syncedCount = 0;
     let skippedCount = 0;
 
@@ -328,16 +350,37 @@ export const localApi = {
       if (!item.client_tx_id || Number(item.amount) <= 0) continue;
       if (existing.has(item.client_tx_id)) {
         skippedCount++;
+        const byId = pool.find((p) => !p.used && p.tx.client_tx_id === item.client_tx_id);
+        if (byId) byId.used = true;
         continue;
       }
+
+      const accId = item.account_id || s.accounts[0]?.id || 'acc_bank';
+      const itemType = item.type || 'expense';
+      const itemAmt = Math.round(Number(item.amount));
+      const itemNorm = normNote(item.note);
+      const semMatch = pool.find((p) =>
+        !p.used &&
+        String(p.tx.date || '') === String(item.date || '') &&
+        Math.round(Number(p.tx.amount) || 0) === itemAmt &&
+        sameDir(p.tx.type, itemType) &&
+        (!p.tx.account_id || p.tx.account_id === accId) &&
+        sameNote(itemNorm, p.norm)
+      );
+      if (semMatch) {
+        semMatch.used = true;
+        skippedCount++;
+        continue;
+      }
+
       existing.add(item.client_tx_id);
       const tx = {
         id: genId('tx_sync'),
         client_tx_id: item.client_tx_id,
-        account_id: item.account_id || s.accounts[0]?.id || 'acc_bank',
+        account_id: accId,
         to_account_id: item.to_account_id || '',
         category_id: item.type === 'transfer' ? '' : (item.category_id || ''),
-        type: item.type || 'expense',
+        type: itemType,
         amount: Number(item.amount),
         date: item.date,
         note: item.note || '',
@@ -636,7 +679,7 @@ export const localApi = {
   async exportBackupJson() {
     const s = await loadState();
     return {
-      version: 'V 04.01.000',
+      version: 'V 04.02.000',
       exported_at: new Date().toISOString(),
       ...s,
     };

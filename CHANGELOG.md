@@ -5,6 +5,19 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.02.000] - 2026-12-26
+
+### Minor Update (YY)
+- **Grafik Garis Harian per Kotak Minggu (`WeeklyTxChart`)**: Setiap kotak minggu (`Minggu 1` sampai `Minggu 5`) di tab **Transaksi** kini menampilkan grafik garis ganda harian (Pemasukan Emerald & Pengeluaran Coral) dengan skala proporsional per minggu agar pola naik-turun minggu kecil tetap terbaca jelas. Lengkap dengan label angka tanggal pada sumbu X, baris detail harian saat hover/fokus, filter 1 minggu penuh (klik judul minggu), dan filter **1 hari penuh** (klik titik atau angka tanggal).
+- **Anti-Duplikat Impor Bank Berlapis (Frontend, IndexedDB Lokal, & Server Go)**: Mencegah transaksi tertulis dua kali saat impor ulang di tanggal yang sama (termasuk lintas format PDF/CSV/Excel maupun bentrok dengan catatan manual) memakai lapisan `client_tx_id`, pencocokan semantik `tanggal + arah + nominal + dompet + merchant` dengan pool konsumsi (agar 2 pembelian sah yang identik di hari sama tetap tersimpan), serta peringatan **`Mirip di Tgl Sama`** jika nominal sama tapi uraian berbeda.
+- **Animasi Maskot Multi-Bagian Berkarakter (`MascotAvatar` & `MascotCompanion`)**: Menggantikan animasi bob seragam menjadi koreografi unik tiap karakter di seluruh tab dan pratinjau Pengaturan: **Mochi** (kedutan telinga, ekor, kumis, koin berkilau), **Kibo** (ekor Shiba lincah, telinga siaga, bandana, pantulan energik), **Yuzu** (ayunan zen lambat, buah yuzu memantul, uap onsen naik), **Usagi** (telinga panjang bergantian, hidung berkedut, lompatan kelinci), dan **Bambu** (goyang gembul, tunas bambu melambai), ditambah kedip natural, partikel reaksi saat diklik, dan dukungan `prefers-reduced-motion`.
+
+### Bug Fixes (ZZZ)
+- **Akurasi Ringkasan Simpan Impor Server**: Memperbaiki `BankImportView` agar membaca `synced_count` dan `skipped_count` dari respons server Go dengan tepat.
+- **Service Worker Cache `V 04.02.000`**: Memperbarui cache ke `dompetmungil-v4-2`.
+
+---
+
 ## [V 04.01.000] - 2026-12-24
 
 ### Minor Update (YY)

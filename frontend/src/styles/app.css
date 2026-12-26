@@ -320,38 +320,148 @@
   }
 }
 
-/* Mascot companion subtle idle & click bounce (R-37 explicit user request; disabled under prefers-reduced-motion) */
-@keyframes dm-mascot-bob {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-4px) rotate(1.5deg);
-  }
-}
-
+/* Character-specific living mascot animations (R-37 explicit user request; disabled under prefers-reduced-motion) */
 @keyframes dm-mascot-bounce {
-  0% {
-    transform: scale(1) translateY(0);
-  }
-  30% {
-    transform: scale(0.92) translateY(2px);
-  }
-  65% {
-    transform: scale(1.06) translateY(-7px);
-  }
-  100% {
-    transform: scale(1) translateY(0);
-  }
+  0% { transform: scale(1) translateY(0); }
+  25% { transform: scale(0.9, 1.08) translateY(2px); }
+  58% { transform: scale(1.06, 0.94) translateY(-8px); }
+  82% { transform: scale(0.98, 1.02) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
 }
 
-.mascot-idle {
-  animation: dm-mascot-bob 3.6s ease-in-out infinite;
+@keyframes dm-mochi-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.02); }
+}
+@keyframes dm-mochi-ear-l {
+  0%, 72%, 100% { transform: rotate(0deg); }
+  76% { transform: rotate(-10deg); }
+  80% { transform: rotate(3deg); }
+  84% { transform: rotate(-6deg); }
+}
+@keyframes dm-mochi-ear-r {
+  0%, 40%, 100% { transform: rotate(0deg); }
+  44% { transform: rotate(9deg); }
+  48% { transform: rotate(-2deg); }
+}
+@keyframes dm-mochi-tail {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes dm-mochi-whiskers {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(1.8deg); }
+}
+@keyframes dm-mochi-coin {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.16); opacity: 0.92; }
 }
 
-.mascot-bounce {
-  animation: dm-mascot-bounce 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+@keyframes dm-kibo-bounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(-4px) rotate(-2deg); }
+  60% { transform: translateY(-1px) rotate(1.5deg); }
+  80% { transform: translateY(-3px) rotate(-1deg); }
 }
+@keyframes dm-kibo-tail {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes dm-kibo-ear {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(5deg); }
+}
+@keyframes dm-kibo-bandana {
+  0%, 100% { transform: scaleX(1) translateY(0); }
+  50% { transform: scaleX(1.04) translateY(1px); }
+}
+
+@keyframes dm-yuzu-sway {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(2.5deg) translateY(-1.5px); }
+}
+@keyframes dm-yuzu-fruit {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-3px) rotate(4deg); }
+}
+@keyframes dm-yuzu-steam {
+  0% { transform: translateY(3px) scale(0.8); opacity: 0; }
+  35% { opacity: 0.7; }
+  100% { transform: translateY(-9px) scale(1.15); opacity: 0; }
+}
+
+@keyframes dm-usagi-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(1px) scale(1.04, 0.96); }
+  38% { transform: translateY(-5px) scale(0.97, 1.04); }
+  56% { transform: translateY(0) scale(1.02, 0.98); }
+  72% { transform: translateY(-2.5px) scale(0.99, 1.02); }
+}
+@keyframes dm-usagi-ear-l {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes dm-usagi-ear-r {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(-6deg); }
+}
+@keyframes dm-usagi-nose {
+  0%, 70%, 100% { transform: scale(1); }
+  75% { transform: scale(1.22, 0.85); }
+  82% { transform: scale(0.95, 1.1); }
+}
+
+@keyframes dm-bambu-waddle {
+  0%, 100% { transform: rotate(-4deg) translateX(-1px); }
+  50% { transform: rotate(4deg) translateX(1px); }
+}
+@keyframes dm-bambu-sprout {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes dm-sparkle-pop {
+  0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
+  28% { opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), var(--dy, -18px)) scale(1.15); opacity: 0; }
+}
+
+@keyframes dm-eye-blink {
+  0%, 44%, 48%, 92%, 96%, 100% { transform: scaleY(1); }
+  46%, 94% { transform: scaleY(0.12); }
+}
+
+.mascot-bounce { animation: dm-mascot-bounce 460ms cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
+.mascot-burst-particle { animation: dm-sparkle-pop 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+.m-idle-mochi .m-body { animation: dm-mochi-breathe 2.9s ease-in-out infinite; transform-origin: 40px 58px; }
+.m-idle-mochi .m-ear-l { animation: dm-mochi-ear-l 3.8s ease-in-out infinite; transform-origin: 27px 26px; }
+.m-idle-mochi .m-ear-r { animation: dm-mochi-ear-r 4.2s ease-in-out infinite; transform-origin: 53px 26px; }
+.m-idle-mochi .m-tail { animation: dm-mochi-tail 2.2s ease-in-out infinite; transform-origin: 58px 58px; }
+.m-idle-mochi .m-whiskers { animation: dm-mochi-whiskers 2.6s ease-in-out infinite; transform-origin: 40px 44px; }
+.m-idle-mochi .m-coin { animation: dm-mochi-coin 2.2s ease-in-out infinite; transform-origin: 40px 64px; }
+.m-idle-mochi .m-eyes { animation: dm-eye-blink 4.8s ease-in-out infinite; transform-origin: 40px 40px; }
+
+.m-idle-kibo .m-body { animation: dm-kibo-bounce 1.55s ease-in-out infinite; transform-origin: 40px 60px; }
+.m-idle-kibo .m-tail { animation: dm-kibo-tail 0.62s ease-in-out infinite; transform-origin: 56px 56px; }
+.m-idle-kibo .m-ears { animation: dm-kibo-ear 1.2s ease-in-out infinite; transform-origin: 40px 26px; }
+.m-idle-kibo .m-bandana { animation: dm-kibo-bandana 1.55s ease-in-out infinite; transform-origin: 40px 62px; }
+.m-idle-kibo .m-eyes { animation: dm-eye-blink 4.1s ease-in-out infinite; transform-origin: 40px 40px; }
+
+.m-idle-yuzu .m-body { animation: dm-yuzu-sway 4.4s ease-in-out infinite; transform-origin: 40px 62px; }
+.m-idle-yuzu .m-fruit { animation: dm-yuzu-fruit 2.8s ease-in-out infinite; transform-origin: 40px 22px; }
+.m-idle-yuzu .m-steam-1 { animation: dm-yuzu-steam 2.6s ease-out infinite; }
+.m-idle-yuzu .m-steam-2 { animation: dm-yuzu-steam 2.6s ease-out 1.2s infinite; }
+
+.m-idle-usagi .m-body { animation: dm-usagi-hop 2.4s ease-in-out infinite; transform-origin: 40px 62px; }
+.m-idle-usagi .m-ear-l { animation: dm-usagi-ear-l 2.2s ease-in-out infinite; transform-origin: 31px 28px; }
+.m-idle-usagi .m-ear-r { animation: dm-usagi-ear-r 2.2s ease-in-out 0.35s infinite; transform-origin: 49px 28px; }
+.m-idle-usagi .m-nose { animation: dm-usagi-nose 3.2s ease-in-out infinite; transform-origin: 40px 47px; }
+.m-idle-usagi .m-eyes { animation: dm-eye-blink 3.9s ease-in-out infinite; transform-origin: 40px 43px; }
+
+.m-idle-bambu .m-body { animation: dm-bambu-waddle 3.2s ease-in-out infinite; transform-origin: 40px 62px; }
+.m-idle-bambu .m-sprout { animation: dm-bambu-sprout 2.1s ease-in-out infinite; transform-origin: 40px 21px; }
+.m-idle-bambu .m-eyes { animation: dm-eye-blink 5.2s ease-in-out infinite; transform-origin: 40px 41px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -360,8 +470,22 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .mascot-idle,
-  .mascot-bounce {
+  .mascot-bounce,
+  .mascot-burst-particle,
+  [class*="m-idle-"] .m-body,
+  [class*="m-idle-"] .m-ear-l,
+  [class*="m-idle-"] .m-ear-r,
+  [class*="m-idle-"] .m-ears,
+  [class*="m-idle-"] .m-tail,
+  [class*="m-idle-"] .m-whiskers,
+  [class*="m-idle-"] .m-coin,
+  [class*="m-idle-"] .m-bandana,
+  [class*="m-idle-"] .m-fruit,
+  [class*="m-idle-"] .m-steam-1,
+  [class*="m-idle-"] .m-steam-2,
+  [class*="m-idle-"] .m-nose,
+  [class*="m-idle-"] .m-sprout,
+  [class*="m-idle-"] .m-eyes {
     animation: none !important;
   }
 }
