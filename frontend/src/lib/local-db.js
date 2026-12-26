@@ -4,6 +4,7 @@
  */
 
 import { triggerDownload } from './api.js';
+import { DEFAULT_SALARY_ALLOCATIONS, detectAutoSalaryForMonth } from './salary-allocation.js';
 
 const DB_NAME = 'dompetmungil_local_v3';
 const DB_VERSION = 1;
@@ -61,6 +62,9 @@ function createSeedState() {
     transactions: [],
     budgets: [],
     savings_goals: [],
+    savings_goal_deposits: [],
+    salary_allocations: DEFAULT_SALARY_ALLOCATIONS.map((a) => ({ ...a, category_ids: [...a.category_ids] })),
+    salary_allocation_snapshots: {},
     recurring_bills: [],
     category_rules: DEFAULT_RULES.map((r) => ({ ...r })),
   };
@@ -505,12 +509,118 @@ export const localApi = {
     const s = await loadState();
     const existing = s.budgets.find((b) => b.category_id === category_id);
     if (existing) {
-      existing.amount = Number(amount) || 0;
+      existing.amount = Math.round(Number(amount) || 0);
     } else {
-      s.budgets.push({ id: `bud_${category_id}`, category_id, amount: Number(amount) || 0, period: 'monthly' });
+      s.budgets.push({ id: `bud_${category_id}`, category_id, amount: Math.round(Number(amount) || 0), period: 'monthly' });
     }
     await saveState(s);
     return { status: 'saved' };
+  },
+
+  async saveBudgetsBatch(items = []) {
+    const s = await loadState();
+    let saved = 0;
+    for (const it of items) {
+      if (!it.category_id || Number(it.amount) < 0) continue;
+      const existing = s.budgets.find((b) => b.category_id === it.category_id);
+      const amt = Math.round(Number(it.amount) || 0);
+      if (existing) {
+        existing.amount = amt;
+      } else {
+        s.budgets.push({ id: `bud_${it.category_id}`, category_id: it.category_id, amount: amt, period: 'monthly' });
+      }
+      saved++;
+    }
+    await saveState(s);
+    return { status: 'ok', saved };
+  },
+
+  async getSalaryAllocations(month) {
+    const s = await loadState();
+    const targetMonth = month && month.length === 7 ? month : new Date().toISOString().slice(0, 7);
+    if (!Array.isArray(s.salary_allocations) || s.salary_allocations.length === 0) {
+      s.salary_allocations = DEFAULT_SALARY_ALLOCATIONS.map((a) => ({ ...a, category_ids: [...a.category_ids] }));
+    }
+    if (!s.salary_allocation_snapshots || typeof s.salary_allocation_snapshots !== 'object') {
+      s.salary_allocation_snapshots = {};
+    }
+    if (!Array.isArray(s.savings_goal_deposits)) {
+      s.savings_goal_deposits = [];
+    }
+
+    const autoGaji = detectAutoSalaryForMonth(s.transactions, targetMonth, s.categories);
+    const goalDeposits = Math.round(
+      s.savings_goal_deposits
+        .filter((d) => String(d.month || '') === targetMonth)
+        .reduce((acc, d) => acc + (Number(d.amount) || 0), 0)
+    );
+
+    const snap = s.salary_allocation_snapshots[targetMonth];
+    if (snap) {
+      return {
+        month: targetMonth,
+        has_snapshot: true,
+        base_salary: Math.round(Number(snap.base_salary) || 0),
+        base_source: snap.base_source || 'manual',
+        auto_gaji_total: autoGaji,
+        goal_deposits_total: goalDeposits,
+        allocations: (snap.allocations || s.salary_allocations).map((a) => ({
+          ...a,
+          category_ids: Array.isArray(a.category_ids) ? [...a.category_ids] : [],
+        })),
+      };
+    }
+
+    return {
+      month: targetMonth,
+      has_snapshot: false,
+      base_salary: autoGaji,
+      base_source: 'auto_gaji',
+      auto_gaji_total: autoGaji,
+      goal_deposits_total: goalDeposits,
+      allocations: s.salary_allocations.map((a) => ({
+        ...a,
+        category_ids: Array.isArray(a.category_ids) ? [...a.category_ids] : [],
+      })),
+    };
+  },
+
+  async saveSalaryAllocations(body = {}) {
+    const s = await loadState();
+    const targetMonth = body.month && body.month.length === 7 ? body.month : new Date().toISOString().slice(0, 7);
+    const items = Array.isArray(body.allocations) ? body.allocations : [];
+    const totalPct = Math.round(items.reduce((acc, a) => acc + (Number(a.pct) || 0), 0) * 100) / 100;
+    if (items.length === 0 || Math.abs(totalPct - 100) >= 0.01) {
+      throw new Error(`Total persentase harus tepat 100% (saat ini ${totalPct}%).`);
+    }
+    const normalized = items.map((a, idx) => ({
+      ...a,
+      pct: Number(a.pct) || 0,
+      rule_type: a.rule_type === 'min' ? 'min' : 'max',
+      category_ids: Array.isArray(a.category_ids) ? [...a.category_ids] : [],
+      sort_order: idx + 1,
+    }));
+
+    if (!s.salary_allocation_snapshots || typeof s.salary_allocation_snapshots !== 'object') {
+      s.salary_allocation_snapshots = {};
+    }
+    s.salary_allocation_snapshots[targetMonth] = {
+      month: targetMonth,
+      base_salary: Math.max(0, Math.round(Number(body.base_salary) || 0)),
+      base_source: body.base_source === 'auto_gaji' ? 'auto_gaji' : 'manual',
+      allocations: normalized.map((a) => ({ ...a, category_ids: [...a.category_ids] })),
+      updated_at: new Date().toISOString(),
+    };
+    // Update default template for future months without snapshots
+    s.salary_allocations = normalized.map((a) => ({ ...a, category_ids: [...a.category_ids] }));
+    await saveState(s);
+    return {
+      status: 'ok',
+      month: targetMonth,
+      base_salary: s.salary_allocation_snapshots[targetMonth].base_salary,
+      base_source: s.salary_allocation_snapshots[targetMonth].base_source,
+      allocations: normalized,
+    };
   },
 
   async getGoals() {
@@ -521,22 +631,48 @@ export const localApi = {
   async createGoal(body) {
     const s = await loadState();
     const id = genId('goal');
+    const initAmt = Number(body.current_amount) || 0;
+    const depositMonth = body.month && body.month.length === 7 ? body.month : new Date().toISOString().slice(0, 7);
     s.savings_goals.push({
       id,
       title: String(body.title || '').trim(),
       icon: body.icon || 'sprout',
       target_amount: Number(body.target_amount) || 0,
-      current_amount: Number(body.current_amount) || 0,
+      current_amount: initAmt,
       color: body.color || '#0A5234',
     });
+    if (initAmt > 0) {
+      if (!Array.isArray(s.savings_goal_deposits)) s.savings_goal_deposits = [];
+      s.savings_goal_deposits.push({
+        id: genId('dep'),
+        goal_id: id,
+        amount: initAmt,
+        month: depositMonth,
+        note: `Saldo Awal Celengan: ${String(body.title || '').trim()}`,
+        created_at: new Date().toISOString(),
+      });
+    }
     await saveState(s);
     return { id, status: 'created' };
   },
 
-  async addGoalFunds(id, add_amount) {
+  async addGoalFunds(id, add_amount, month = '') {
     const s = await loadState();
+    const amt = Number(add_amount) || 0;
     const g = s.savings_goals.find((x) => x.id === id);
-    if (g) g.current_amount = (Number(g.current_amount) || 0) + (Number(add_amount) || 0);
+    if (g) g.current_amount = (Number(g.current_amount) || 0) + amt;
+    if (amt > 0) {
+      if (!Array.isArray(s.savings_goal_deposits)) s.savings_goal_deposits = [];
+      const depositMonth = month && month.length === 7 ? month : new Date().toISOString().slice(0, 7);
+      s.savings_goal_deposits.push({
+        id: genId('dep'),
+        goal_id: id,
+        amount: amt,
+        month: depositMonth,
+        note: 'Setoran Celengan',
+        created_at: new Date().toISOString(),
+      });
+    }
     await saveState(s);
     return { status: 'added' };
   },
@@ -679,7 +815,7 @@ export const localApi = {
   async exportBackupJson() {
     const s = await loadState();
     return {
-      version: 'V 04.02.000',
+      version: 'V 04.03.000',
       exported_at: new Date().toISOString(),
       ...s,
     };

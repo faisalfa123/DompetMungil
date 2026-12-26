@@ -5,6 +5,24 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.03.000] - 2026-12-26
+
+### Minor Update (YY)
+- **Fitur Add-on Opsional "Porsi Gaji (%)"**:
+  - 4 pos default yang dapat diedit dengan validasi `Total: 100%`: `Kebutuhan Pokok` (`50%`, tipe `max`), `Dana Darurat & Investasi` (`20%`, tipe `min`), `Gaya Hidup & Hiburan` (`20%`, tipe `max`), dan `Keluarga, Sosial & Tahunan` (`10%`, tipe `max`).
+  - Logika warna berbeda menurut tipe (`max`: hijau `<80%`, kuning `80%–99%`, merah `≥100%`; `min`: merah `<50%`, kuning `50%–99%`, hijau `≥100%`).
+  - Strip ringkas **Porsi Gaji** di bawah progress bar kartu `Total Saldo Aktif` pada **Beranda** (dengan expand/collapse, tombol `Atur` ke `#porsi-gaji`, serta penyamaran `Rp ••••••` saat Mode Privasi aktif).
+  - Kartu detail **Porsi Gaji (%)** di tab **Rencana** antara `Distribusi Pengeluaran & Perbandingan Anggaran` dan `Anggaran Bulanan`, dilengkapi input Dasar Gaji manual / ambil otomatis dari pemasukan kategori Gaji, pemetaan kategori + penanda **`Belum masuk pos`**, penghitungan otomatis setoran **Celengan Impian** ke `Dana Darurat & Investasi`, dan tombol **`Terapkan ke Anggaran Bulanan`** dengan konfirmasi singkat (pembagian proporsional atau merata).
+  - Penyimpanan terpisah dan aman tanpa mengubah skema transaksi utama: tabel/key `salary_allocations`, `salary_allocation_snapshots` (terisolasi per bulan `YYYY-MM`), dan `savings_goal_deposits`.
+- **Penyempurnaan Anggaran & Distribusi Pengeluaran**:
+  - Peringatan anggaran di Beranda bertingkat (`80%–99%`: *mendekati batas*, `≥100%`: *telah melewati batas anggaran*).
+  - Kategori `Rp 0` di `Anggaran Bulanan` berlabel **`Belum diatur`** dan dikecualikan dari pembagi total persen agar tidak mendistorsi persentase pemakaian.
+  - Penyamaran nominal input di kartu `Anggaran Bulanan` saat Mode Privasi aktif.
+  - Tombol **`Simpan Semua`** di header kartu `Anggaran Bulanan` melalui endpoint batch atomik `/api/v1/budgets/batch`.
+  - Normalisasi kapitalisasi *Title Case* pada nama kategori di `Distribusi Pengeluaran` (contoh: `pengeluaran spesial` -> `Pengeluaran Spesial`).
+
+---
+
 ## [V 04.02.000] - 2026-12-26
 
 ### Minor Update (YY)

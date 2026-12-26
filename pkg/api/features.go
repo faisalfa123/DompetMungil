@@ -60,10 +60,15 @@ func (h *APIHandler) handleSavingsGoals(w http.ResponseWriter, r *http.Request) 
 			CurrentAmount float64 `json:"current_amount"`
 			AddAmount     float64 `json:"add_amount"`
 			Color         string  `json:"color"`
+			Month         string  `json:"month"` // optional YYYY-MM
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondError(w, http.StatusBadRequest, "ERR_GOALS_400", "Format data tidak valid")
 			return
+		}
+		depositMonth := strings.TrimSpace(req.Month)
+		if len(depositMonth) != 7 {
+			depositMonth = time.Now().Format("2006-01")
 		}
 		if req.Action == "add" && req.ID != "" && req.AddAmount > 0 {
 			_, err := conn.Exec("UPDATE savings_goals SET current_amount = current_amount + ? WHERE id = ?", req.AddAmount, req.ID)
@@ -71,7 +76,10 @@ func (h *APIHandler) handleSavingsGoals(w http.ResponseWriter, r *http.Request) 
 				respondError(w, http.StatusInternalServerError, "ERR_GOALS_500", "Gagal menambah tabungan celengan")
 				return
 			}
-			respondJSON(w, http.StatusOK, map[string]interface{}{"status": "added", "id": req.ID})
+			depID := fmt.Sprintf("dep_%d", time.Now().UnixNano())
+			_, _ = conn.Exec("INSERT INTO savings_goal_deposits (id, goal_id, amount, month, note) VALUES (?, ?, ?, ?, ?)",
+				depID, req.ID, req.AddAmount, depositMonth, "Setoran Celengan")
+			respondJSON(w, http.StatusOK, map[string]interface{}{"status": "added", "id": req.ID, "month": depositMonth})
 			return
 		}
 		if strings.TrimSpace(req.Title) == "" || req.TargetAmount <= 0 {
@@ -90,6 +98,11 @@ func (h *APIHandler) handleSavingsGoals(w http.ResponseWriter, r *http.Request) 
 		if err != nil {
 			respondError(w, http.StatusInternalServerError, "ERR_GOALS_500", "Gagal menyimpan celengan")
 			return
+		}
+		if req.CurrentAmount > 0 {
+			depID := fmt.Sprintf("dep_%d", time.Now().UnixNano())
+			_, _ = conn.Exec("INSERT INTO savings_goal_deposits (id, goal_id, amount, month, note) VALUES (?, ?, ?, ?, ?)",
+				depID, id, req.CurrentAmount, depositMonth, "Saldo Awal Celengan: "+strings.TrimSpace(req.Title))
 		}
 		respondJSON(w, http.StatusCreated, map[string]interface{}{"id": id, "status": "created"})
 	case http.MethodPut:

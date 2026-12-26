@@ -13,11 +13,14 @@
   import Icon from '../components/Icon.svelte';
   import MascotCompanion from '../components/MascotCompanion.svelte';
   import CategoryPieChart from '../components/CategoryPieChart.svelte';
+  import SalaryAllocationCard from '../components/SalaryAllocationCard.svelte';
+  import { computeBudgetTotals, formatCategoryTitle } from '../lib/salary-allocation.js';
 
   const months = recentMonths(6);
 
   let budgetInputs = $state({});
   let savingCat = $state('');
+  let savingAll = $state(false);
 
   // Savings goal form
   let goalTitle = $state('');
@@ -48,8 +51,7 @@
     }
   });
 
-  const totalBudget = $derived(dm.budgets.reduce((s, b) => s + (Number(b.budget) || 0), 0));
-  const totalSpent = $derived(dm.budgets.reduce((s, b) => s + (Number(b.spent) || 0), 0));
+  const budgetTotals = $derived(computeBudgetTotals(dm.budgets));
 
   async function saveCategoryBudget(catId) {
     savingCat = catId;
@@ -62,6 +64,29 @@
       toast(err.message || 'Gagal menyimpan anggaran.', 'error');
     } finally {
       savingCat = '';
+    }
+  }
+
+  async function saveAllBudgets() {
+    savingAll = true;
+    try {
+      const items = dm.budgets.map((b) => ({
+        category_id: b.category_id,
+        amount: Math.max(0, Math.round(Number(budgetInputs[b.category_id] ?? b.budget) || 0)),
+      }));
+      if (typeof activeApi().saveBudgetsBatch === 'function') {
+        await activeApi().saveBudgetsBatch(items);
+      } else {
+        for (const it of items) {
+          await activeApi().saveBudget(it.category_id, it.amount);
+        }
+      }
+      await refreshAll();
+      toast(`Semua batas anggaran (${items.length} kategori) disimpan.`, 'success');
+    } catch (err) {
+      toast(err.message || 'Gagal menyimpan semua anggaran.', 'error');
+    } finally {
+      savingAll = false;
     }
   }
 
@@ -79,6 +104,7 @@
         current_amount: Number(goalCurrent) || 0,
         icon: 'sprout',
         color: '#0A5234',
+        month: dm.month,
       });
       goalTitle = '';
       goalTarget = 0;
@@ -98,11 +124,11 @@
     if (!amt || amt <= 0) return;
     busyGoal = true;
     try {
-      await activeApi().addGoalFunds(goalId, amt);
+      await activeApi().addGoalFunds(goalId, amt, dm.month);
       goalDepositAmount = { ...goalDepositAmount, [goalId]: 0 };
       await refreshAll();
       triggerMascotReaction();
-      toast('Saldo celengan bertambah.', 'success');
+      toast('Saldo celengan bertambah & tercatat ke Dana Darurat.', 'success');
     } catch (err) {
       toast(err.message || 'Gagal menabung ke celengan.', 'error');
     } finally {
@@ -207,56 +233,88 @@
     showActionLink={false}
   />
 
+  <SalaryAllocationCard />
+
   <!-- Monthly Category Budgets -->
   <section class="card-surface p-5 sm:p-6 space-y-4" aria-label="Anggaran bulanan">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-lg font-bold">Anggaran Bulanan</h2>
         <p class="text-xs text-[var(--text-muted)]">
-          Total terpakai: <strong class="num">{formatRupiah(totalSpent, dm.hideAmounts)}</strong>
-          {#if totalBudget > 0}
-            dari batas <strong class="num">{formatRupiah(totalBudget, dm.hideAmounts)}</strong>
+          {#if budgetTotals.totalBudget > 0}
+            Terpakai <strong class="num">{formatRupiah(budgetTotals.totalSpentConfigured, dm.hideAmounts)}</strong>
+            dari batas <strong class="num">{formatRupiah(budgetTotals.totalBudget, dm.hideAmounts)}</strong>
+            (<strong class="num">{budgetTotals.pct}%</strong> · {budgetTotals.configuredCount} kategori diatur)
+          {:else}
+            Belum ada batas anggaran yang diatur bulan ini.
+          {/if}
+          {#if budgetTotals.unsetCount > 0}
+            <span class="block mt-0.5">{budgetTotals.unsetCount} kategori masih <strong>Belum diatur</strong> (dikecualikan dari pembagi %).</span>
           {/if}
         </p>
       </div>
+      <button
+        type="button"
+        disabled={savingAll || dm.hideAmounts || dm.budgets.length === 0}
+        onclick={saveAllBudgets}
+        class="btn-primary !min-h-[40px] !px-4 text-xs shrink-0"
+      >
+        {savingAll ? 'Menyimpan...' : 'Simpan Semua'}
+      </button>
     </div>
 
     <div class="grid md:grid-cols-2 gap-3.5">
       {#each dm.budgets as b (b.category_id)}
+        {@const isUnset = (Number(b.budget) || 0) <= 0}
         {@const pct = b.budget > 0 ? Math.min(100, Math.round((b.spent / b.budget) * 100)) : 0}
+        {@const rawPct = b.budget > 0 ? Math.round((b.spent / b.budget) * 100) : 0}
         {@const over = b.budget > 0 && b.spent > b.budget}
-        {@const warn = b.budget > 0 && pct >= 85}
+        {@const warn = b.budget > 0 && rawPct >= 80}
         <div class="p-4 rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)] space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-bold truncate">{b.name}</span>
-            <span class="text-xs num font-semibold {over ? 'text-[var(--secondary)]' : 'text-[var(--text-secondary)]'}">
+          <div class="flex items-center justify-between gap-2 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span class="text-sm font-bold truncate">{formatCategoryTitle(b.name)}</span>
+              {#if isUnset}
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
+                  Belum diatur
+                </span>
+              {/if}
+            </div>
+            <span class="text-xs num font-semibold shrink-0 {over ? 'text-[var(--secondary)]' : 'text-[var(--text-secondary)]'}">
               {formatRupiah(b.spent, dm.hideAmounts)} terpakai
             </span>
           </div>
 
-          {#if b.budget > 0}
+          {#if !isUnset}
             <div class="h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100">
               <div
                 class="h-full rounded-full transition-all duration-300"
-                style="width: {pct}%; background-color: {warn ? 'var(--secondary)' : 'var(--primary)'};"
+                style="width: {pct}%; background-color: {over ? 'var(--secondary)' : warn ? 'var(--accent)' : 'var(--primary)'};"
               ></div>
             </div>
           {/if}
 
           <div class="flex items-center gap-2">
-            <label for={`bud-${b.category_id}`} class="sr-only">Batas anggaran {b.name}</label>
+            <label for={`bud-${b.category_id}`} class="sr-only">Batas anggaran {formatCategoryTitle(b.name)}</label>
             <div class="flex-1 min-w-0">
-              <RupiahInput
-                id={`bud-${b.category_id}`}
-                variant="field"
-                value={budgetInputs[b.category_id] ?? Math.round(Number(b.budget) || 0)}
-                onchange={(v) => (budgetInputs = { ...budgetInputs, [b.category_id]: v })}
-                placeholder="0"
-              />
+              {#if dm.hideAmounts}
+                <div class="input-control w-full flex items-center justify-between text-xs num font-semibold text-[var(--text-muted)]">
+                  <span>Rp ••••••</span>
+                  <span class="text-[10px] font-normal">Disamarkan</span>
+                </div>
+              {:else}
+                <RupiahInput
+                  id={`bud-${b.category_id}`}
+                  variant="field"
+                  value={budgetInputs[b.category_id] ?? Math.round(Number(b.budget) || 0)}
+                  onchange={(v) => (budgetInputs = { ...budgetInputs, [b.category_id]: v })}
+                  placeholder="0"
+                />
+              {/if}
             </div>
             <button
               type="button"
-              disabled={savingCat === b.category_id}
+              disabled={savingCat === b.category_id || dm.hideAmounts}
               onclick={() => saveCategoryBudget(b.category_id)}
               class="btn-secondary !min-h-[44px] !px-3.5 text-xs shrink-0"
             >

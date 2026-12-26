@@ -17,6 +17,7 @@
   import GhostQuickEntry from '../components/GhostQuickEntry.svelte';
   import CashflowCalendar from '../components/CashflowCalendar.svelte';
   import CashflowChart from '../components/CashflowChart.svelte';
+  import SalaryAllocationStrip from '../components/SalaryAllocationStrip.svelte';
   import Icon from '../components/Icon.svelte';
 
   const months = recentMonths(6);
@@ -133,6 +134,8 @@
             ></div>
           </div>
         </div>
+
+        <SalaryAllocationStrip />
       </div>
     </section>
 

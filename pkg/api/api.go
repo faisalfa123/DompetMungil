@@ -83,6 +83,8 @@ func (h *APIHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/categories", h.authMiddleware(h.handleCategories))
 	mux.HandleFunc("/api/v1/accounts", h.authMiddleware(h.handleAccounts))
 	mux.HandleFunc("/api/v1/budgets", h.authMiddleware(h.handleBudgets))
+	mux.HandleFunc("/api/v1/budgets/batch", h.authMiddleware(h.handleBudgetsBatch))
+	mux.HandleFunc("/api/v1/salary-allocations", h.authMiddleware(h.handleSalaryAllocations))
 	mux.HandleFunc("/api/v1/savings-goals", h.authMiddleware(h.handleSavingsGoals))
 	mux.HandleFunc("/api/v1/recurring-bills", h.authMiddleware(h.handleRecurringBills))
 	mux.HandleFunc("/api/v1/category-rules", h.authMiddleware(h.handleCategoryRules))
@@ -137,7 +139,7 @@ func (h *APIHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	status := ServerStatus{
 		Status:          "operational",
-		Version:         "V 04.02.000",
+		Version:         "V 04.03.000",
 		ServerUptime:    int64(time.Since(h.startTime).Seconds()),
 		MemoryFootprint: "< 15MB",
 		OOMRecovered:    true,

@@ -183,6 +183,34 @@ func (d *Database) migrate() error {
 		key TEXT PRIMARY KEY,
 		value TEXT NOT NULL
 	);
+
+	CREATE TABLE IF NOT EXISTS salary_allocations (
+		id TEXT PRIMARY KEY,
+		name TEXT NOT NULL,
+		short_name TEXT NOT NULL,
+		default_pct REAL NOT NULL,
+		rule_type TEXT NOT NULL DEFAULT 'max', -- 'max' atau 'min'
+		category_ids_json TEXT NOT NULL DEFAULT '[]',
+		sort_order INTEGER NOT NULL DEFAULT 0,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS salary_allocation_snapshots (
+		month TEXT PRIMARY KEY, -- format YYYY-MM
+		base_salary REAL NOT NULL DEFAULT 0,
+		base_source TEXT NOT NULL DEFAULT 'manual', -- 'manual' atau 'auto_gaji'
+		allocations_json TEXT NOT NULL,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS savings_goal_deposits (
+		id TEXT PRIMARY KEY,
+		goal_id TEXT NOT NULL,
+		amount REAL NOT NULL,
+		month TEXT NOT NULL, -- format YYYY-MM
+		note TEXT NOT NULL DEFAULT '',
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
 	`
 	_, err := d.conn.Exec(schema)
 	if err != nil {
@@ -199,6 +227,7 @@ func (d *Database) migrate() error {
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC, created_at DESC)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id)")
+	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_goal_deposits_month ON savings_goal_deposits(month)")
 
 	// Masukkan kategori default jika belum ada
 	var count int
@@ -261,6 +290,19 @@ func (d *Database) migrate() error {
 		('rule_11', 'bonus,thr,cashback,hadiah,komisi', 'cat_bonus', 'income', 10);
 		`
 		_, _ = d.conn.Exec(defaultRules)
+	}
+
+	// Masukkan 4 pos default Porsi Gaji (%) jika kosong (50 / 20 / 20 / 10)
+	var allocCount int
+	_ = d.conn.QueryRow("SELECT COUNT(*) FROM salary_allocations").Scan(&allocCount)
+	if allocCount == 0 {
+		_, _ = d.conn.Exec(`
+		INSERT INTO salary_allocations (id, name, short_name, default_pct, rule_type, category_ids_json, sort_order) VALUES
+		('alloc_pokok', 'Kebutuhan Pokok', 'Pokok', 50, 'max', '["cat_makan","cat_belanja","cat_tagihan","cat_kendaraan","cat_kesehatan"]', 1),
+		('alloc_darurat', 'Dana Darurat & Investasi', 'Darurat', 20, 'min', '[]', 2),
+		('alloc_gaya', 'Gaya Hidup & Hiburan', 'Gaya Hidup', 20, 'max', '["cat_hiburan"]', 3),
+		('alloc_keluarga', 'Keluarga, Sosial & Tahunan', 'Keluarga', 10, 'max', '["cat_pendidikan"]', 4);
+		`)
 	}
 
 	// Pengaturan default aplikasi

@@ -104,10 +104,14 @@ export const serverApi = {
 
   getBudgets: (month) => request(`./api/v1/budgets${month ? `?month=${encodeURIComponent(month)}` : ''}`),
   saveBudget: (category_id, amount) => request('./api/v1/budgets', { method: 'POST', body: JSON.stringify({ category_id, amount }) }),
+  saveBudgetsBatch: (items) => request('./api/v1/budgets/batch', { method: 'POST', body: JSON.stringify({ items }) }),
+
+  getSalaryAllocations: (month) => request(`./api/v1/salary-allocations${month ? `?month=${encodeURIComponent(month)}` : ''}`),
+  saveSalaryAllocations: (body) => request('./api/v1/salary-allocations', { method: 'PUT', body: JSON.stringify(body) }),
 
   getGoals: () => request('./api/v1/savings-goals'),
   createGoal: (body) => request('./api/v1/savings-goals', { method: 'POST', body: JSON.stringify(body) }),
-  addGoalFunds: (id, add_amount) => request('./api/v1/savings-goals', { method: 'POST', body: JSON.stringify({ action: 'add', id, add_amount }) }),
+  addGoalFunds: (id, add_amount, month = '') => request('./api/v1/savings-goals', { method: 'POST', body: JSON.stringify({ action: 'add', id, add_amount, month }) }),
   updateGoal: (body) => request('./api/v1/savings-goals', { method: 'PUT', body: JSON.stringify(body) }),
   deleteGoal: (id) => request(`./api/v1/savings-goals?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
 

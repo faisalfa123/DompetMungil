@@ -1,5 +1,6 @@
 <script>
   import { dm, formatRupiah, formatMonthLabel, navigate } from '../lib/store.svelte.js';
+  import { formatCategoryTitle } from '../lib/salary-allocation.js';
 
   let {
     title = 'Distribusi Pengeluaran',
@@ -30,7 +31,7 @@
         const bud = dm.budgets.find((b) => b.category_id === catId);
         return {
           id: catId,
-          name: cat?.name || 'Lainnya',
+          name: formatCategoryTitle(cat?.name || 'Lainnya'),
           amount,
           budget: Number(bud?.budget) || 0,
         };

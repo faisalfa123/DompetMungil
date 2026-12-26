@@ -1,4 +1,4 @@
-# DESIGN.md: DompetMungil V 04.02.000 (Zest Fresh Botanical)
+# DESIGN.md: DompetMungil V 04.03.000 (Zest Fresh Botanical)
 
 ## Design Read
 Reading this as: Zest Fresh Botanical personal and family finance web app (crisp emerald surfaces, energetic zest lime accent paired with dark forest ink, coral outflow highlights, tactile spring motion, and studio-grade layered vector mascots), dial **ENERGY 3 / RHYTHM 2 / MOTION 3**.
@@ -58,5 +58,7 @@ Event-driven, tactile, zero infinite loops:
 7. **R-37 Explicit Direction Override (Character-Specific Living Mascot Animations)**: User explicitly requested lively, distinct idle animations matching each mascot's character (Mochi ear twitch + tail + whiskers + coin; Kibo bouncy tail wag + ears + bandana; Yuzu zen sway + bobbing citrus + rising steam; Usagi alternating floppy ears + nose twitch + bunny hop; Bambu waddle + swaying sprout) plus click burst particles, strictly disabled under `prefers-reduced-motion: reduce`.
 8. **A4 Print Studio Reflow**: Dedicated `@media print` with dynamic Portrait/Landscape `@page` sizing, `table-layout: fixed`, column percentages, wrapped descriptions, repeating headers, and `break-inside: avoid` on rows, KPI cards, and charts.
 9. **Multi-Layer Bank Import Deduplication (Frontend + Local DB + Go SQLite)**: Combines exact `client_tx_id`, consumption-pooled semantic matching (`date + amount + direction + wallet + normalized merchant`) across PDF/CSV/Excel/manual entries, and soft `"Mirip di Tgl Sama"` warnings when amount matches but merchant differs.
+10. **Porsi Gaji (%) Optional Add-on & Budget Polish**: Additive tables (`salary_allocations`, `salary_allocation_snapshots`, `savings_goal_deposits`) keep past months isolated; Beranda shows a compact collapsed strip inside `Total Saldo Aktif` while Rencana holds the full 50/20/20/10 editor with `max`/`min` color rules, `Belum diatur` denominator exclusion, privacy masking on budget inputs, `Simpan Semua`, and Title Case display normalization.
+
 
 

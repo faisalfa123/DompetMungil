@@ -10,6 +10,11 @@ import {
   learnCorrection,
   forgetMerchant,
 } from './smart-classifier.js';
+import {
+  DEFAULT_SALARY_ALLOCATIONS,
+  computeBudgetTotals,
+  getBudgetWarningTier,
+} from './salary-allocation.js';
 
 const MODE_STORAGE_KEY = 'dm_storage_mode';
 const THEME_STORAGE_KEY = 'dm_theme';
@@ -101,6 +106,16 @@ export const dm = $state({
   goals: [],
   bills: [],
   rules: [],
+  salaryAllocation: {
+    month: currentMonthStr(),
+    has_snapshot: false,
+    base_salary: 0,
+    base_source: 'auto_gaji',
+    auto_gaji_total: 0,
+    goal_deposits_total: 0,
+    allocations: DEFAULT_SALARY_ALLOCATIONS.map((a) => ({ ...a, category_ids: [...a.category_ids] })),
+  },
+  scrollTarget: '',
   settings: {
     family_title: 'DompetMungil',
     family_subtitle: 'Buku Catatan Keuangan Keluarga',
@@ -154,12 +169,21 @@ export function togglePrivacy() {
   localStorage.setItem(PRIVACY_STORAGE_KEY, dm.hideAmounts ? '1' : '0');
 }
 
-export function navigate(routeId) {
+export function navigate(routeId, opts = {}) {
   const valid = ['dashboard', 'transactions', 'import', 'planning', 'print', 'settings'];
   dm.route = valid.includes(routeId) ? routeId : 'dashboard';
   dm.mobileMenuOpen = false;
+  dm.scrollTarget = opts.scrollTo || '';
   if (typeof window !== 'undefined') {
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (!opts.scrollTo) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else {
+      setTimeout(() => {
+        const el = document.getElementById(opts.scrollTo);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        dm.scrollTarget = '';
+      }, 220);
+    }
   }
 }
 
@@ -195,9 +219,8 @@ export async function setMascot(id) {
 export function getCompanionInsight() {
   const totalTx = dm.transactions.length;
   const { month_income, month_expense, bills_due_count } = dm.overview;
-  const totalBudget = dm.budgets.reduce((s, b) => s + (Number(b.budget) || 0), 0);
-  const totalSpent = dm.budgets.reduce((s, b) => s + (Number(b.spent) || 0), 0);
-  const budgetPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+  const budTotals = computeBudgetTotals(dm.budgets);
+  const warning = budTotals.totalBudget > 0 ? getBudgetWarningTier(budTotals.pct) : null;
 
   if (totalTx === 0) {
     return {
@@ -208,11 +231,11 @@ export function getCompanionInsight() {
       ctaRoute: 'import',
     };
   }
-  if (budgetPct >= 85) {
+  if (warning) {
     return {
-      mood: 'careful',
-      title: `Anggaran sudah terpakai ${budgetPct}%`,
-      body: 'Pengeluaran bulan ini mendekati batas anggaran. Tinjau kategori belanja di Rencana agar akhir bulan tetap tenang.',
+      mood: warning.mood,
+      title: warning.title,
+      body: warning.body,
       ctaLabel: 'Cek Anggaran',
       ctaRoute: 'planning',
     };
@@ -284,7 +307,7 @@ export async function refreshAll() {
   dm.error = '';
   const client = activeApi();
   try {
-    const [overview, transactions, categories, accounts, budgets, goals, bills, rules, settings] = await Promise.all([
+    const [overview, transactions, categories, accounts, budgets, goals, bills, rules, settings, salaryAlloc] = await Promise.all([
       client.overview(dm.month),
       client.getTransactions({}),
       client.getCategories(),
@@ -294,6 +317,7 @@ export async function refreshAll() {
       client.getBills(),
       client.getRules(),
       client.getSettings(),
+      client.getSalaryAllocations(dm.month).catch(() => null),
     ]);
 
     dm.overview = overview;
@@ -305,6 +329,9 @@ export async function refreshAll() {
     dm.bills = Array.isArray(bills) ? bills : [];
     dm.rules = Array.isArray(rules) ? rules : [];
     dm.settings = { ...dm.settings, ...(settings || {}) };
+    if (salaryAlloc && Array.isArray(salaryAlloc.allocations)) {
+      dm.salaryAllocation = salaryAlloc;
+    }
 
     const savedLocalMascot = typeof localStorage !== 'undefined' ? localStorage.getItem(MASCOT_STORAGE_KEY) : null;
     if (savedLocalMascot) {
@@ -344,12 +371,16 @@ export async function switchMonth(newMonth) {
   if (dm.mode === 'local' || dm.mode === 'server') {
     try {
       const client = activeApi();
-      const [overview, budgets] = await Promise.all([
+      const [overview, budgets, salaryAlloc] = await Promise.all([
         client.overview(newMonth),
         client.getBudgets(newMonth),
+        client.getSalaryAllocations(newMonth).catch(() => null),
       ]);
       dm.overview = overview;
       dm.budgets = Array.isArray(budgets) ? budgets : [];
+      if (salaryAlloc && Array.isArray(salaryAlloc.allocations)) {
+        dm.salaryAllocation = salaryAlloc;
+      }
     } catch (err) {
       toast(err.message || 'Gagal mengganti bulan', 'error');
     }
