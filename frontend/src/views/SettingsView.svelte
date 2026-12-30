@@ -11,10 +11,12 @@
     connectToServerSuccess,
     formatRupiah,
     setMascot,
+    openChangelogModal,
     toast,
   } from '../lib/store.svelte.js';
   import { serverApi, triggerDownload } from '../lib/api.js';
   import { localApi } from '../lib/local-db.js';
+  import { APP_VERSION } from '../lib/release-notes.js';
   import { AVAILABLE_ICONS } from '../lib/icons.js';
   import MascotAvatar from '../components/MascotAvatar.svelte';
   import MascotCompanion from '../components/MascotCompanion.svelte';
@@ -313,7 +315,7 @@
       </form>
     </section>
 
-    <section class="card-surface p-5 sm:p-6 space-y-4" aria-label="Tampilan dan pendamping">
+    <section data-tour="settings-appearance" class="card-surface p-5 sm:p-6 space-y-4" aria-label="Tampilan dan pendamping">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-lg font-bold">Tampilan &amp; Pendamping</h2>
         <div class="inline-flex p-1 rounded-xl bg-[var(--bg-low)] border border-[var(--border-subtle)]" role="group" aria-label="Pilih tema warna">
@@ -572,4 +574,23 @@
       </div>
     </section>
   </div>
+
+  <!-- Compact Version & Release Notes Footer -->
+  <footer class="card-tonal px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <span class="font-display font-semibold text-[var(--text-primary)]">DompetMungil</span>
+      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] num">
+        {APP_VERSION}
+      </span>
+      <span class="text-xs text-[var(--text-muted)]">Pengelola keuangan lokal &amp; keluarga</span>
+    </div>
+    <button
+      type="button"
+      onclick={() => openChangelogModal('latest')}
+      class="btn-secondary !min-h-[38px] !px-3.5 text-xs shrink-0"
+    >
+      <Icon name="history" size={14} />
+      <span>Catatan Rilis</span>
+    </button>
+  </footer>
 </div>

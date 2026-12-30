@@ -71,7 +71,7 @@
 
   <!-- Asymmetric 2:1 Zest Hero Split -->
   <div class="grid lg:grid-cols-3 gap-5 items-stretch">
-    <section class="lg:col-span-2 min-w-0 card-zest-hero p-5 sm:p-6 flex flex-col justify-between gap-5" aria-label="Ringkasan saldo utama">
+    <section data-tour="dashboard-hero" class="lg:col-span-2 min-w-0 card-zest-hero p-5 sm:p-6 flex flex-col justify-between gap-5" aria-label="Ringkasan saldo utama">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[var(--zest)] text-[var(--on-zest)]">

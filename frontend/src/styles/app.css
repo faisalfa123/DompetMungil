@@ -463,6 +463,36 @@
 .m-idle-bambu .m-sprout { animation: dm-bambu-sprout 2.1s ease-in-out infinite; transform-origin: 40px 21px; }
 .m-idle-bambu .m-eyes { animation: dm-eye-blink 5.2s ease-in-out infinite; transform-origin: 40px 41px; }
 
+@keyframes dm-tour-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px var(--zest), 0 0 0 6px rgba(185, 243, 76, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--zest), 0 0 0 12px rgba(185, 243, 76, 0.08);
+  }
+}
+
+.tour-spotlight-ring {
+  border: 2.5px solid var(--zest);
+  box-shadow: 0 0 0 2px var(--zest), 0 0 0 6px rgba(185, 243, 76, 0.22);
+  animation: dm-tour-pulse 2s ease-in-out infinite;
+}
+
+@keyframes dm-tour-confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -64px)) scale(0.4) rotate(220deg);
+  }
+}
+
+.tour-confetti-dot {
+  animation: dm-tour-confetti 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -472,6 +502,8 @@
   }
   .mascot-bounce,
   .mascot-burst-particle,
+  .tour-spotlight-ring,
+  .tour-confetti-dot,
   [class*="m-idle-"] .m-body,
   [class*="m-idle-"] .m-ear-l,
   [class*="m-idle-"] .m-ear-r,

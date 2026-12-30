@@ -139,7 +139,7 @@ func (h *APIHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	status := ServerStatus{
 		Status:          "operational",
-		Version:         "V 04.03.000",
+		Version:         "V 04.04.000",
 		ServerUptime:    int64(time.Since(h.startTime).Seconds()),
 		MemoryFootprint: "< 15MB",
 		OOMRecovered:    true,

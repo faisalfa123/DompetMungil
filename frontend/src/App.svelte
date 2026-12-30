@@ -6,6 +6,8 @@
   import AppShell from './components/AppShell.svelte';
   import OnboardingView from './components/OnboardingView.svelte';
   import TxModal from './components/TxModal.svelte';
+  import ReleaseNoticeModal from './components/ReleaseNoticeModal.svelte';
+  import GameTutorialOverlay from './components/GameTutorialOverlay.svelte';
   import DashboardView from './views/DashboardView.svelte';
   import TransactionsView from './views/TransactionsView.svelte';
   import BankImportView from './views/BankImportView.svelte';
@@ -47,6 +49,8 @@
     {/key}
   </AppShell>
   <TxModal />
+  <ReleaseNoticeModal />
+  <GameTutorialOverlay />
 {/if}
 
 <!-- Live Toast Region (non-blocking top-right below navbar) -->

@@ -317,7 +317,7 @@
   <!-- Top Workbench: Source + Preview Summary -->
   <div class="grid lg:grid-cols-5 gap-5 items-start">
     <!-- Panel 1: Bank Profile + File/Paste Source -->
-    <section class="lg:col-span-3 min-w-0 card-surface p-4 sm:p-6 space-y-4 overflow-hidden" aria-label="Pilih bank dan unggah mutasi">
+    <section data-tour="import-panel" class="lg:col-span-3 min-w-0 card-surface p-4 sm:p-6 space-y-4 overflow-hidden" aria-label="Pilih bank dan unggah mutasi">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base sm:text-lg font-bold">1. Sumber Bank &amp; File Mutasi</h2>
         <button type="button" onclick={loadSampleMutasi} class="text-xs font-semibold text-[var(--primary)] hover:underline min-h-[36px]">

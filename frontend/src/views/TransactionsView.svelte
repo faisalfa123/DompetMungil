@@ -153,6 +153,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
+        data-tour="tx-weekly-btn"
         onclick={() => (showWeeklyChart = !showWeeklyChart)}
         aria-expanded={showWeeklyChart}
         class="btn-secondary !min-h-[42px] text-xs sm:text-sm"
@@ -187,7 +188,7 @@
   {/if}
 
   <!-- Filter Bar -->
-  <section class="card-surface p-4 sm:p-5 space-y-3" aria-label="Saringan transaksi">
+  <section data-tour="tx-filters" class="card-surface p-4 sm:p-5 space-y-3" aria-label="Saringan transaksi">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
       <div>
         <label for="txf-search" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Pencarian</label>

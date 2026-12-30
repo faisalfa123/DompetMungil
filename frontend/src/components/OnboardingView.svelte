@@ -28,6 +28,7 @@
         account_mode: localMode,
         openingBalance: Number(openingBalance) || 0,
         route: targetRoute,
+        isFreshSetup: true,
       });
     } catch (err) {
       errMsg = err.message || 'Gagal menyiapkan penyimpanan lokal.';
@@ -50,7 +51,7 @@
           })
         : await serverApi.login({ username: username.trim(), password });
 
-      await connectToServerSuccess(res);
+      await connectToServerSuccess(res, { isFreshSetup: authMode === 'init' });
       toast(authMode === 'init' ? 'Akun berhasil dibuat & masuk ke server.' : 'Berhasil masuk ke server DompetMungil.', 'success');
     } catch (err) {
       errMsg = err.message || 'Gagal masuk ke server.';

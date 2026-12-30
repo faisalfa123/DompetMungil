@@ -7,7 +7,10 @@
     toggleTheme,
     togglePrivacy,
     openTxModal,
+    startTutorial,
+    openChangelogModal,
   } from '../lib/store.svelte.js';
+  import { APP_VERSION } from '../lib/release-notes.js';
   import Icon from './Icon.svelte';
 
   let { children } = $props();
@@ -79,25 +82,36 @@
 <div class="min-h-screen flex flex-col">
   <!-- Top Floating Navigation Shell (Single Glass Element per R-10) -->
   <header class="no-print sticky top-3 z-40 px-3 sm:px-6 max-w-6xl w-full mx-auto">
-    <div class="nav-glass rounded-2xl border border-[var(--border-subtle)] px-3 sm:px-4 h-16 flex items-center justify-between gap-2.5">
-      <!-- Brand Identity -->
-      <a
-        href="#beranda"
-        onclick={(e) => { e.preventDefault(); navigate('dashboard'); }}
-        class="flex items-center gap-2.5 min-w-0 no-underline rounded-xl px-1 py-1"
-      >
-        <span class="w-9 h-9 rounded-xl bg-[var(--zest)] text-[var(--on-zest)] flex items-center justify-center shrink-0">
-          <Icon name="sprout" size={20} />
-        </span>
-        <span class="leading-tight min-w-0">
-          <span class="block font-display font-semibold text-base tracking-tight text-[var(--text-primary)] truncate">
-            {dm.settings.family_title || 'DompetMungil'}
+    <div class="nav-glass rounded-2xl border border-[var(--border-subtle)] px-2.5 sm:px-4 h-16 flex items-center justify-between gap-1.5 sm:gap-2.5">
+      <!-- Brand Identity + Sibling Version Badge -->
+      <div class="flex items-center gap-2 min-w-0">
+        <a
+          href="#beranda"
+          onclick={(e) => { e.preventDefault(); navigate('dashboard'); }}
+          class="flex items-center gap-2 sm:gap-2.5 min-w-0 no-underline rounded-xl px-1 py-1"
+        >
+          <span class="w-9 h-9 rounded-xl bg-[var(--zest)] text-[var(--on-zest)] flex items-center justify-center shrink-0">
+            <Icon name="sprout" size={20} />
           </span>
-          <span class="block text-[11px] font-medium text-[var(--text-muted)] truncate">
-            {dm.mode === 'server' ? 'Mode Server' : 'Mode Lokal'}
+          <span class="leading-tight min-w-0">
+            <span class="block font-display font-semibold text-sm sm:text-base tracking-tight text-[var(--text-primary)] truncate">
+              {dm.settings.family_title || 'DompetMungil'}
+            </span>
+            <span class="block text-[11px] font-medium text-[var(--text-muted)] truncate">
+              {dm.mode === 'server' ? 'Mode Server' : 'Mode Lokal'}
+            </span>
           </span>
-        </span>
-      </a>
+        </a>
+        <button
+          type="button"
+          onclick={() => openChangelogModal('latest')}
+          title="Lihat catatan rilis"
+          aria-label={`Lihat catatan rilis ${APP_VERSION}`}
+          class="hidden lg:inline-flex items-center px-2 min-h-[26px] rounded-full text-[10px] font-bold bg-[var(--bg-low)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-colors whitespace-nowrap shrink-0 num"
+        >
+          {APP_VERSION}
+        </button>
+      </div>
 
       <!-- Desktop Spring Pill Navigation -->
       <nav
@@ -120,7 +134,7 @@
             bind:this={btnEls[item.id]}
             onclick={() => navigate(item.id)}
             aria-current={active ? 'page' : undefined}
-            class="relative z-10 inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-full text-sm font-bold transition-colors whitespace-nowrap
+            class="relative z-10 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-sm font-bold transition-colors whitespace-nowrap
               {active ? 'text-[var(--on-zest)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
             <Icon name={item.icon} size={16} />
@@ -130,7 +144,17 @@
       </nav>
 
       <!-- Utility Controls & Primary CTA -->
-      <div class="flex items-center gap-1 shrink-0">
+      <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
+        <button
+          type="button"
+          onclick={() => startTutorial(0)}
+          aria-label="Mulai tutorial interaktif"
+          title="Tutorial Interaktif"
+          class="w-11 h-11 rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-low)] hover:text-[var(--primary)] transition-colors"
+        >
+          <Icon name="help" size={18} />
+        </button>
+
         <button
           type="button"
           onclick={togglePrivacy}
@@ -160,7 +184,7 @@
           <span>Catat</span>
         </button>
 
-        <!-- Mobile Menu Sheet Trigger (Impor Bank & Studio Cetak) -->
+        <!-- Mobile Menu Sheet Trigger (Impor Bank, Studio Cetak & Catatan Rilis) -->
         <button
           type="button"
           onclick={() => (dm.mobileMenuOpen = !dm.mobileMenuOpen)}
@@ -173,7 +197,7 @@
       </div>
     </div>
 
-    <!-- Mobile Secondary Sheet (Impor Mutasi & Studio Cetak) -->
+    <!-- Mobile Secondary Sheet (Impor Mutasi, Studio Cetak & Catatan Rilis) -->
     {#if dm.mobileMenuOpen}
       <div
         class="md:hidden mt-2 p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg flex flex-col gap-1"
@@ -197,6 +221,19 @@
         >
           <Icon name="printer" size={18} />
           <span>Studio Cetak Laporan</span>
+        </button>
+        <button
+          type="button"
+          onclick={() => openChangelogModal('latest')}
+          class="flex items-center justify-between gap-3 px-3.5 min-h-[44px] rounded-xl text-left text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-low)] border-t border-[var(--border-subtle)] mt-1 pt-1"
+        >
+          <span class="flex items-center gap-3">
+            <Icon name="history" size={18} />
+            <span>Catatan Rilis</span>
+          </span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-low)] text-[var(--text-primary)] num">
+            {APP_VERSION}
+          </span>
         </button>
       </div>
     {/if}

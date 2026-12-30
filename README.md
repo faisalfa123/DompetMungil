@@ -1,4 +1,4 @@
-# DompetMungil (V 04.03.000)
+# DompetMungil (V 04.04.000)
 
 Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Zest Fresh Botanical** yang segar, ekspresif, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dalam **satu file binary tunggal** (*all-in-one static binary*).
 
@@ -23,6 +23,8 @@ Seluruh aset web app (Svelte 5 + Tailwind CSS + SheetJS + PDF.js + font lokal), 
    - Cukup unduh 1 file binary sesuai arsitektur perangkat, lalu jalankan `sudo ./dompetmungil -tui` untuk membuka **Wizard TUI interaktif** (cek RAM/CPU, pasang service `systemd`, ubah port & folder data, atur backup cloud `rclone`, cek log/IP LAN, hingga uninstall).
 5. **Pemilah Pengeluaran Cerdas 5 Lapisan & Pembaca Mutasi Bank Indonesia**:
    - Mendukung CSV, Excel (`.xlsx`/`.xls`), PDF e-Statement ber-password, serta tempel teks untuk BCA, BRI/BRImo, Mandiri/Livin, BNI/wondr, BSI, Jago, SeaBank, GoPay, OVO, DANA, dan ShopeePay dengan *auto-learning* dari koreksi pengguna.
+6. **Popup Catatan Rilis & Tutorial Interaktif 10 Misi**:
+   - Otomatis menampilkan **Catatan Rilis** (lengkap dengan tab Riwayat Rilis) saat update versi, atau info pengenalan ramah saat instalasi baru. Tekan ikon **`?`** di header kapan saja untuk mengikuti panduan spotlight 10 misi bersama maskot pilihanmu, dan klik badge versi untuk membuka ulang Catatan Rilis.
 
 ---
 

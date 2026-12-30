@@ -5,6 +5,7 @@
 
 import { triggerDownload } from './api.js';
 import { DEFAULT_SALARY_ALLOCATIONS, detectAutoSalaryForMonth } from './salary-allocation.js';
+import { APP_VERSION } from './release-notes.js';
 
 const DB_NAME = 'dompetmungil_local_v3';
 const DB_VERSION = 1;
@@ -815,7 +816,7 @@ export const localApi = {
   async exportBackupJson() {
     const s = await loadState();
     return {
-      version: 'V 04.03.000',
+      version: APP_VERSION,
       exported_at: new Date().toISOString(),
       ...s,
     };

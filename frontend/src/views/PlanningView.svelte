@@ -236,7 +236,7 @@
   <SalaryAllocationCard />
 
   <!-- Monthly Category Budgets -->
-  <section class="card-surface p-5 sm:p-6 space-y-4" aria-label="Anggaran bulanan">
+  <section data-tour="planning-budgets" class="card-surface p-5 sm:p-6 space-y-4" aria-label="Anggaran bulanan">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-lg font-bold">Anggaran Bulanan</h2>

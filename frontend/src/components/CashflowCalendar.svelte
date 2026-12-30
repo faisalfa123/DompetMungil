@@ -163,7 +163,7 @@
   }
 </script>
 
-<section class="card-surface p-5 sm:p-6 space-y-4" aria-label="Tanggalan arus kas mingguan dan bulanan">
+<section data-tour="dashboard-calendar" class="card-surface p-5 sm:p-6 space-y-4" aria-label="Tanggalan arus kas mingguan dan bulanan">
   <!-- Header Row: Summary + Expand Toggle -->
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>

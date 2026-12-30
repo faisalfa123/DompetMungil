@@ -99,7 +99,7 @@
   <MascotCompanion mascotId={dm.mascot} activeTab="print" variant="strip" />
 
   <!-- Filter Controls -->
-  <section class="no-print card-surface p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Pengaturan cetak">
+  <section data-tour="print-controls" class="no-print card-surface p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Pengaturan cetak">
     <div>
       <label for="pr-title" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Judul Laporan</label>
       <input id="pr-title" type="text" class="input-control w-full" bind:value={reportTitle} />

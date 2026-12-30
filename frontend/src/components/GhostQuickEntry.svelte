@@ -104,7 +104,7 @@
   }
 </script>
 
-<section class="card-surface p-4 sm:p-5 space-y-2.5" aria-label="Catat cepat dengan ghost input">
+<section data-tour="quick-entry" class="card-surface p-4 sm:p-5 space-y-2.5" aria-label="Catat cepat dengan ghost input">
   <form onsubmit={handleSubmit} class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
     <div class="relative flex-1 min-w-0">
       <label for="ghost-quick-input" class="sr-only">Catat transaksi cepat dengan ghost auto-complete</label>

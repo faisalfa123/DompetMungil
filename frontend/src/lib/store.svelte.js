@@ -15,11 +15,21 @@ import {
   computeBudgetTotals,
   getBudgetWarningTier,
 } from './salary-allocation.js';
+import {
+  APP_VERSION,
+  LAST_SEEN_VERSION_KEY,
+  TUTORIAL_DONE_KEY,
+  resolveStartupModal,
+} from './release-notes.js';
+import { TUTORIAL_STEPS } from './tutorial-steps.js';
 
 const MODE_STORAGE_KEY = 'dm_storage_mode';
 const THEME_STORAGE_KEY = 'dm_theme';
 const MASCOT_STORAGE_KEY = 'dm_selected_mascot';
 const PRIVACY_STORAGE_KEY = 'dm_hide_amounts';
+
+let startupPopupEvaluated = false;
+let initialHadPriorModeOrSession = false;
 
 export function currentMonthStr() {
   const now = new Date();
@@ -130,6 +140,8 @@ export const dm = $state({
 
   // Modal & Toasts
   txModal: { open: false, tx: null, presetType: 'expense', presetDate: '' },
+  releaseModal: { open: false, kind: 'changelog', initialTab: 'latest' },
+  tour: { active: false, stepIndex: 0, completedView: false },
   toasts: [],
   mascotPulse: 0,
 });
@@ -193,6 +205,102 @@ export function openTxModal(tx = null, presetType = 'expense', presetDate = '') 
 
 export function closeTxModal() {
   dm.txModal = { open: false, tx: null, presetType: 'expense', presetDate: '' };
+}
+
+function persistMetaSetting(key, value) {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(key, value);
+  }
+  if (dm.mode === 'local' || dm.mode === 'server') {
+    const settingKey = key === LAST_SEEN_VERSION_KEY ? 'last_seen_version' : key === TUTORIAL_DONE_KEY ? 'tutorial_completed' : key;
+    dm.settings = { ...dm.settings, [settingKey]: value };
+    activeApi().saveSettings({ [settingKey]: value }).catch(() => {});
+  }
+}
+
+export function openChangelogModal(initialTab = 'latest') {
+  dm.mobileMenuOpen = false;
+  dm.releaseModal = { open: true, kind: 'changelog', initialTab };
+}
+
+export function openWelcomeModal() {
+  dm.mobileMenuOpen = false;
+  dm.releaseModal = { open: true, kind: 'welcome', initialTab: 'latest' };
+}
+
+export function closeReleaseModal({ markSeen = true } = {}) {
+  dm.releaseModal = { ...dm.releaseModal, open: false };
+  if (markSeen) {
+    persistMetaSetting(LAST_SEEN_VERSION_KEY, APP_VERSION);
+  }
+}
+
+export function startTutorial(stepIndex = 0) {
+  dm.mobileMenuOpen = false;
+  if (dm.releaseModal.open) {
+    closeReleaseModal({ markSeen: true });
+  }
+  if (dm.txModal.open) {
+    closeTxModal();
+  }
+  const safeIndex = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, Number(stepIndex) || 0));
+  const targetStep = TUTORIAL_STEPS[safeIndex];
+  if (targetStep && dm.route !== targetStep.route) {
+    navigate(targetStep.route);
+  }
+  dm.tour = { active: true, stepIndex: safeIndex, completedView: false };
+  triggerMascotReaction();
+}
+
+export function goToTutorialStep(idx) {
+  if (idx >= TUTORIAL_STEPS.length) {
+    completeTutorial();
+    return;
+  }
+  const safeIndex = Math.max(0, idx);
+  const targetStep = TUTORIAL_STEPS[safeIndex];
+  if (targetStep && dm.route !== targetStep.route) {
+    navigate(targetStep.route);
+  }
+  dm.tour = { active: true, stepIndex: safeIndex, completedView: false };
+}
+
+export function completeTutorial() {
+  persistMetaSetting(TUTORIAL_DONE_KEY, '1');
+  persistMetaSetting(LAST_SEEN_VERSION_KEY, APP_VERSION);
+  dm.tour = { active: true, stepIndex: TUTORIAL_STEPS.length - 1, completedView: true };
+  triggerMascotReaction();
+}
+
+export function closeTutorial({ markDone = false } = {}) {
+  if (markDone) {
+    persistMetaSetting(TUTORIAL_DONE_KEY, '1');
+  }
+  persistMetaSetting(LAST_SEEN_VERSION_KEY, APP_VERSION);
+  dm.tour = { active: false, stepIndex: 0, completedView: false };
+}
+
+export function evaluateStartupPopup({ hasPriorModeOrSession = false, justCompletedFreshOnboarding = false } = {}) {
+  if (startupPopupEvaluated) return;
+  startupPopupEvaluated = true;
+
+  const lastSeenLocal = typeof localStorage !== 'undefined' ? (localStorage.getItem(LAST_SEEN_VERSION_KEY) || '') : '';
+  const lastSeenServer = dm.settings?.last_seen_version || '';
+
+  const decision = resolveStartupModal({
+    currentVersion: APP_VERSION,
+    lastSeenLocal,
+    lastSeenServer,
+    hasPriorModeOrSession,
+    existingTxCount: dm.transactions.length,
+    justCompletedFreshOnboarding,
+  });
+
+  if (decision === 'welcome') {
+    openWelcomeModal();
+  } else if (decision === 'changelog') {
+    openChangelogModal('latest');
+  }
 }
 
 export function triggerMascotReaction() {
@@ -404,15 +512,23 @@ export async function startLocalMode(options = {}) {
   }
   await refreshAll();
   if (options.route) navigate(options.route);
+  evaluateStartupPopup({
+    hasPriorModeOrSession: options.isFreshSetup ? false : initialHadPriorModeOrSession,
+    justCompletedFreshOnboarding: Boolean(options.isFreshSetup),
+  });
   triggerMascotReaction();
 }
 
-export async function connectToServerSuccess(authResponse) {
+export async function connectToServerSuccess(authResponse, options = {}) {
   setSession(authResponse);
   localStorage.setItem(MODE_STORAGE_KEY, 'server');
   dm.user = getSavedUser();
   dm.mode = 'server';
   await refreshAll();
+  evaluateStartupPopup({
+    hasPriorModeOrSession: options.isFreshSetup ? false : true,
+    justCompletedFreshOnboarding: Boolean(options.isFreshSetup),
+  });
   triggerMascotReaction();
 }
 
@@ -424,11 +540,13 @@ export async function logoutToLocal() {
   localStorage.setItem(MODE_STORAGE_KEY, 'local');
   dm.user = null;
   dm.mode = 'local';
+  startupPopupEvaluated = false;
   await refreshAll();
   toast('Beralih ke mode lokal perangkat.', 'info');
 }
 
 export async function initApp() {
+  initialHadPriorModeOrSession = Boolean(localStorage.getItem(MODE_STORAGE_KEY) || getToken());
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || 'light';
   applyThemeDom(savedTheme);
   const savedMascot = localStorage.getItem(MASCOT_STORAGE_KEY);
@@ -459,12 +577,14 @@ export async function initApp() {
   if (token && dm.serverReachable) {
     dm.mode = 'server';
     await refreshAll();
+    evaluateStartupPopup({ hasPriorModeOrSession: true, justCompletedFreshOnboarding: false });
     return;
   }
 
   if (savedMode === 'local') {
     dm.mode = 'local';
     await refreshAll();
+    evaluateStartupPopup({ hasPriorModeOrSession: true, justCompletedFreshOnboarding: false });
     return;
   }
 

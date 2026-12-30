@@ -5,6 +5,22 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.04.000] - 2026-12-30
+
+### Minor Update (YY)
+- **Popup Catatan Rilis (Update) vs Info Selamat Datang (Install Baru)**:
+  - Deteksi otomatis berbasis `last_seen_version` yang tersimpan di `localStorage` sekaligus disinkronkan ke `app_settings` (SQLite/IndexedDB) pada Mode Server/Lokal.
+  - Pengguna lama (termasuk yang baru upgrade dari `V 04.03.000`) melihat **Popup Catatan Rilis** dengan tab **`Terbaru (V 04.04.000)`** dan **`Riwayat Rilis`** (`V 04.03.000` sampai `V 04.00.000`).
+  - Pengguna baru setelah setup awal melihat **Popup Selamat Datang** ramah berisi ringkasan manfaat utama aplikasi dengan tombol **`Mulai Tutorial Interaktif`** dan **`Langsung Pakai`**.
+- **Tutorial Interaktif 10 Misi ala Video Game (RPG Cozy Spotlight)**:
+  - Backdrop gelap dengan lubang sorot bercincin Zest Lime yang mengikuti posisi elemen lintas 6 tab (`Beranda`, `Transaksi`, `Impor Bank`, `Rencana`, `Cetak`, `Pengaturan`).
+  - Kotak dialog NPC memakai maskot pilihan (`Mochi`, `Kibo`, `Yuzu`, `Usagi`, atau `Bambu`) lengkap dengan badge `Misi X / 10`, progress bar, tips kontekstual, petunjuk menu seluler, mode hybrid (klik area sorotan atau tombol `Lanjut`/`Kembali`/`Lewati`), dukungan keyboard (`ArrowLeft`, `ArrowRight`, `Escape`), dan layar selebrasi `10/10` (menghormati `prefers-reduced-motion`).
+- **Akses Ulang Cepat**:
+  - Tombol ikon **`?`** di header atas langsung memulai Tutorial Interaktif dari tab mana pun.
+  - Badge versi (`V 04.04.000`) di header/menu seluler dan footer tab **Pengaturan** dapat diklik kapan saja untuk membuka ulang Catatan Rilis.
+
+---
+
 ## [V 04.03.000] - 2026-12-26
 
 ### Minor Update (YY)
