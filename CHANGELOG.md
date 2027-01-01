@@ -5,6 +5,21 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.04.001] - 2027-01-01
+
+### Bug Fixes & Integrasi (ZZZ)
+- **REST JSON Bridge API (`/api/bridge/v1/...`) untuk Integrasi Bumiayu Hall**:
+  - Menambahkan tabel SQLite idempoten `bridge_tokens` dan `bridge_idempotency` tanpa mengubah skema transaksi maupun autentikasi lama (`/api/v1/*`).
+  - Autentikasi **Scoped Integration Token** lewat header `X-Bridge-Token` (`bhb_<random-32-byte-base64url>`), disimpan hanya sebagai hash **SHA-256** (tidak pernah plaintext maupun dicetak ke log), dibandingkan secara *constant-time*, lengkap dengan scope eksplisit `read` / `write` dan status pencabutan (`revoked_at`).
+  - Endpoint manajemen token terautentikasi (`X-Auth-Token`): `POST /api/bridge/v1/tokens`, `GET /api/bridge/v1/tokens`, dan `DELETE /api/bridge/v1/tokens/{id}`, ditambah flag CLI lokal `-bridge-token-create`, `-bridge-scopes`, `-bridge-token-list`, dan `-bridge-token-revoke`.
+  - Endpoint Bridge: `GET /api/bridge/v1/health`, `GET /api/bridge/v1/accounts`, `GET /api/bridge/v1/categories`, `GET /api/bridge/v1/summary?month=YYYY-MM`, dan `POST /api/bridge/v1/transactions` dengan **idempotency** (`Idempotency-Key` / `client_tx_id`, retensi >= 30 hari, replay mengembalikan `200 OK` + `idempotent_replay: true`), fallback akun/kategori default yang aman, validasi ketat (`400 VALIDATION_ERROR`), standar error JSON seragam Bahasa Indonesia, serta CORS lokal (`localhost`, `127.0.0.1`, `192.168.*.*`, `100.*.*.*`, dan env `BRIDGE_ALLOWED_ORIGINS`).
+- **UI Pengaturan Token Bridge API (`BridgeTokenSection`)**:
+  - Bagian baru **Bridge API (Bumiayu Hall)** di tab **Pengaturan** untuk membuat token (tampilan nilai mentah sekali + tombol **Salin Token**), melihat daftar token aktif/dicabut beserta waktu terakhir dipakai, dan mencabut token dengan 1 konfirmasi.
+- **Perbaikan Tampilan Seluler `Aturan Kata Kunci Tambahan`**:
+  - Menambahkan `min-w-0`, `overflow-x-hidden`, dan `break-all` pada daftar kata kunci di tab **Pengaturan** agar untaian kata kunci koma panjang tidak lagi terpotong di layar ponsel `390x844`.
+
+---
+
 ## [V 04.04.000] - 2026-12-30
 
 ### Minor Update (YY)

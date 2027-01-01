@@ -1,4 +1,4 @@
-# DESIGN.md: DompetMungil V 04.04.000 (Zest Fresh Botanical)
+# DESIGN.md: DompetMungil V 04.04.001 (Zest Fresh Botanical)
 
 ## Design Read
 Reading this as: Zest Fresh Botanical personal and family finance web app (crisp emerald surfaces, energetic zest lime accent paired with dark forest ink, coral outflow highlights, tactile spring motion, and studio-grade layered vector mascots), dial **ENERGY 3 / RHYTHM 2 / MOTION 3**.
@@ -60,6 +60,7 @@ Event-driven, tactile, zero infinite loops:
 9. **Multi-Layer Bank Import Deduplication (Frontend + Local DB + Go SQLite)**: Combines exact `client_tx_id`, consumption-pooled semantic matching (`date + amount + direction + wallet + normalized merchant`) across PDF/CSV/Excel/manual entries, and soft `"Mirip di Tgl Sama"` warnings when amount matches but merchant differs.
 10. **Porsi Gaji (%) Optional Add-on & Budget Polish**: Additive tables (`salary_allocations`, `salary_allocation_snapshots`, `savings_goal_deposits`) keep past months isolated; Beranda shows a compact collapsed strip inside `Total Saldo Aktif` while Rencana holds the full 50/20/20/10 editor with `max`/`min` color rules, `Belum diatur` denominator exclusion, privacy masking on budget inputs, `Simpan Semua`, and Title Case display normalization.
 11. **Release Notice Modal & 10-Step RPG Cozy Spotlight Tutorial**: `resolveStartupModal` distinguishes fresh installs (friendly Welcome modal offering the interactive tour) from upgrades/existing users (tabbed Changelog modal covering `V 04.04.000` down to `V 04.00.000`), persisted across `localStorage` and `app_settings`; the header `?` icon launches a hybrid spotlight cutout tour across all 6 tabs voiced by the active mascot (`Misi X / 10`), pulsing Zest Lime ring, safe click-to-advance shield, viewport-clamped dialogue box, keyboard shortcuts, and reduced-motion-safe victory celebration; clickable version badges in the header/mobile menu and Settings footer reopen Changelog anytime.
+12. **Bridge API Token UI & Mobile Rule Wrapping (`V 04.04.001`)**: `BridgeTokenSection.svelte` reuses existing `card-surface`, `--bg-low`, `--zest-soft` (one-time reveal), and `--primary`/`--secondary` tokens with complete R-27 states (server-only notice, loading, error retry, empty list), zero decorative glow/dots/emoji, 44px controls, and inline 1-step revoke confirmation; `SettingsView.svelte` adds `min-w-0`, `overflow-x-hidden`, and `break-all` so long comma-separated keyword rules wrap cleanly at 390px.
 
 
 

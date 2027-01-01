@@ -1,10 +1,33 @@
 /* Release Notes Registry & Startup Modal Resolver for DompetMungil */
 
-export const APP_VERSION = 'V 04.04.000';
+export const APP_VERSION = 'V 04.04.001';
 export const LAST_SEEN_VERSION_KEY = 'dm_last_seen_version';
 export const TUTORIAL_DONE_KEY = 'dm_tutorial_completed';
 
 export const RELEASE_HISTORY = [
+  {
+    version: 'V 04.04.001',
+    date: '2027-01-01',
+    badge: 'Patch & Integrasi',
+    headline: 'REST JSON Bridge API (Bumiayu Hall) & Perbaikan Daftar Aturan Seluler',
+    items: [
+      {
+        kind: 'Fitur Baru',
+        title: 'REST JSON Bridge API (/api/bridge/v1/)',
+        detail: 'Integrasi aman untuk Bumiayu Hall dengan scoped token X-Bridge-Token (disimpan sebagai hash SHA-256), validasi constant-time, CORS lokal, dan idempotency minimal 30 hari.',
+      },
+      {
+        kind: 'Fitur Baru',
+        title: 'Pengelolaan Token di Pengaturan & CLI Lokal',
+        detail: 'Buat token sekali lihat dengan tombol Salin, lihat waktu terakhir dipakai, dan cabut token kapan saja dari Pengaturan atau lewat flag CLI binary.',
+      },
+      {
+        kind: 'Perbaikan',
+        title: 'Perbaikan Potongan Daftar Aturan di Seluler',
+        detail: 'Kata kunci koma panjang di tab Pengaturan kini membungkus rapi tanpa terpotong di layar ponsel 390px.',
+      },
+    ],
+  },
   {
     version: 'V 04.04.000',
     date: '2026-12-30',

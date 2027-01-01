@@ -211,6 +211,24 @@ func (d *Database) migrate() error {
 		note TEXT NOT NULL DEFAULT '',
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
+
+	CREATE TABLE IF NOT EXISTS bridge_tokens (
+		id TEXT PRIMARY KEY,
+		label TEXT NOT NULL,
+		token_hash TEXT UNIQUE NOT NULL,
+		scopes TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		last_used_at INTEGER,
+		revoked_at INTEGER
+	);
+
+	CREATE TABLE IF NOT EXISTS bridge_idempotency (
+		key TEXT PRIMARY KEY,
+		endpoint TEXT NOT NULL,
+		status_code INTEGER NOT NULL,
+		response_json TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);
 	`
 	_, err := d.conn.Exec(schema)
 	if err != nil {
@@ -228,6 +246,8 @@ func (d *Database) migrate() error {
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_goal_deposits_month ON savings_goal_deposits(month)")
+	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_tokens_active ON bridge_tokens(revoked_at, created_at DESC)")
+	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_idempotency_created_at ON bridge_idempotency(created_at)")
 
 	// Masukkan kategori default jika belum ada
 	var count int

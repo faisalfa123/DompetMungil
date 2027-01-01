@@ -82,6 +82,10 @@ func main() {
 	nonInteractive := flag.Bool("y", false, "Jalankan -install secara otomatis tanpa membuka Wizard TUI")
 	doUninstall := flag.Bool("uninstall", false, "Hapus service systemd DompetMungil")
 	doPurge := flag.Bool("purge", false, "Hapus juga folder data & secret.key saat -uninstall")
+	bridgeTokenCreate := flag.String("bridge-token-create", "", "Buat token Bridge API baru dengan label tertentu (ditampilkan sekali)")
+	bridgeScopes := flag.String("bridge-scopes", "read,write", "Daftar scope token Bridge API dipisah koma (read,write)")
+	bridgeTokenList := flag.Bool("bridge-token-list", false, "Tampilkan daftar token Bridge API (tanpa secret/hash)")
+	bridgeTokenRevoke := flag.String("bridge-token-revoke", "", "Cabut token Bridge API berdasarkan ID")
 	flag.Parse()
 
 	if *showVersion {
@@ -161,12 +165,16 @@ func main() {
 		}
 	}
 
-	log.Printf("=====================================================")
-	log.Printf(" DompetMungil - Catatan Keuangan Keluarga (PWA)      ")
-	log.Printf(" Server Target: Odroid C2 / STB HG680P (Amlogic S905X)")
-	log.Printf(" Lokasi Terdeteksi (App Dir): %s", appDir)
-	log.Printf(" Lokasi Data (Data Dir)    : %s", resolvedDataDir)
-	log.Printf("=====================================================")
+	bridgeCLIMode := strings.TrimSpace(*bridgeTokenCreate) != "" || *bridgeTokenList || strings.TrimSpace(*bridgeTokenRevoke) != ""
+
+	if !bridgeCLIMode {
+		log.Printf("=====================================================")
+		log.Printf(" DompetMungil - Catatan Keuangan Keluarga (PWA)      ")
+		log.Printf(" Server Target: Odroid C2 / STB HG680P (Amlogic S905X)")
+		log.Printf(" Lokasi Terdeteksi (App Dir): %s", appDir)
+		log.Printf(" Lokasi Data (Data Dir)    : %s", resolvedDataDir)
+		log.Printf("=====================================================")
+	}
 
 	if err := os.MkdirAll(resolvedDataDir, 0700); err != nil {
 		log.Fatalf("FATAL: Gagal membuat direktori data: %v", err)
@@ -184,33 +192,95 @@ func main() {
 			legacyKey := filepath.Join(legacyDir, "secret.key")
 			legacyDB := filepath.Join(legacyDir, "data.db")
 			if kData, err := os.ReadFile(legacyKey); err == nil && len(kData) == 32 {
-				log.Printf("Menemukan kunci enkripsi lama di %s, menyalin ke %s...", legacyKey, keyPath)
+				if !bridgeCLIMode {
+					log.Printf("Menemukan kunci enkripsi lama di %s, menyalin ke %s...", legacyKey, keyPath)
+				}
 				_ = os.WriteFile(keyPath, kData, 0600)
 				break
 			}
 			if dbData, err := os.ReadFile(legacyDB); err == nil && len(dbData) > 0 {
-				log.Printf("Menemukan database lama di %s, menyalin ke %s...", legacyDB, dbPath)
+				if !bridgeCLIMode {
+					log.Printf("Menemukan database lama di %s, menyalin ke %s...", legacyDB, dbPath)
+				}
 				_ = os.WriteFile(dbPath, dbData, 0600)
 			}
 		}
 	}
 
 	// 1. Muat atau buat kunci enkripsi AES-256 lokal
-	log.Printf("[1/3] Memeriksa kunci enkripsi lokal...")
+	if !bridgeCLIMode {
+		log.Printf("[1/3] Memeriksa kunci enkripsi lokal...")
+	}
 	key, err := crypto.GenerateOrLoadKey(keyPath)
 	if err != nil {
 		log.Fatalf("FATAL: Gagal memuat kunci enkripsi: %v", err)
 	}
-	log.Printf(" -> Kunci enkripsi AES-256 aktif di: %s (Hanya pemilik yang dapat membaca)", keyPath)
+	if !bridgeCLIMode {
+		log.Printf(" -> Kunci enkripsi AES-256 aktif di: %s (Hanya pemilik yang dapat membaca)", keyPath)
+	}
 
 	// 2. Inisialisasi Database SQLite WAL terenkripsi
-	log.Printf("[2/3] Membuka database SQLite WAL (Memory footprint < 15MB)...")
+	if !bridgeCLIMode {
+		log.Printf("[2/3] Membuka database SQLite WAL (Memory footprint < 15MB)...")
+	}
 	database, err := db.InitDB(dbPath, key)
 	if err != nil {
 		log.Fatalf("FATAL: Gagal membuka database: %v", err)
 	}
 	defer database.Close()
-	log.Printf(" -> Database siap di: %s (Tahan OOM & Auto-migrasi aktif)", dbPath)
+	if !bridgeCLIMode {
+		log.Printf(" -> Database siap di: %s (Tahan OOM & Auto-migrasi aktif)", dbPath)
+	}
+
+	// Mode CLI lokal untuk manajemen token Bridge API (tidak mencetak hash/token ke log)
+	if bridgeCLIMode {
+		if label := strings.TrimSpace(*bridgeTokenCreate); label != "" {
+			scopes := strings.Split(*bridgeScopes, ",")
+			created, err := api.CreateBridgeToken(database, label, scopes)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("ID     : %s\n", created.ID)
+			fmt.Printf("Label  : %s\n", created.Label)
+			fmt.Printf("Scopes : %s\n", strings.Join(created.Scopes, ","))
+			fmt.Printf("Token  : %s\n", created.Token)
+			fmt.Println("Catatan: Simpan token di atas sekarang karena hanya ditampilkan sekali.")
+			return
+		}
+		if *bridgeTokenList {
+			list, err := api.ListBridgeTokens(database)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			if len(list) == 0 {
+				fmt.Println("Belum ada token Bridge API.")
+				return
+			}
+			for _, t := range list {
+				status := "aktif"
+				if !t.Active {
+					status = "dicabut"
+				}
+				fmt.Printf("%s | %s | scopes=%s | status=%s\n", t.ID, t.Label, strings.Join(t.Scopes, ","), status)
+			}
+			return
+		}
+		if revID := strings.TrimSpace(*bridgeTokenRevoke); revID != "" {
+			revokedAt, found, err := api.RevokeBridgeToken(database, revID)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			if !found {
+				fmt.Fprintf(os.Stderr, "Error: token '%s' tidak ditemukan\n", revID)
+				os.Exit(1)
+			}
+			fmt.Printf("Token %s berhasil dicabut (revoked_at=%d).\n", revID, revokedAt)
+			return
+		}
+	}
 
 	// 3. Konfigurasi HTTP Router
 	mux := http.NewServeMux()
@@ -229,6 +299,10 @@ func main() {
 
 	// Custom 404 & SPA router fallback
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/bridge/v1/") {
+			api.HandleBridgeNotFound(w, r)
+			return
+		}
 		// Jika request adalah API yang tidak ditemukan, berikan custom JSON 404
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")

@@ -20,6 +20,7 @@
   import { AVAILABLE_ICONS } from '../lib/icons.js';
   import MascotAvatar from '../components/MascotAvatar.svelte';
   import MascotCompanion from '../components/MascotCompanion.svelte';
+  import BridgeTokenSection from '../components/BridgeTokenSection.svelte';
   import Icon from '../components/Icon.svelte';
 
   const COMPANIONS = [
@@ -383,27 +384,27 @@
       </div>
     </div>
 
-    <div class="grid lg:grid-cols-2 gap-5">
+    <div class="grid lg:grid-cols-2 gap-5 min-w-0">
       <!-- Learned Merchants -->
-      <div class="space-y-2.5">
+      <div class="space-y-2.5 min-w-0">
         <h3 class="text-sm font-bold">Merchant yang Diingat ({learnedList.length})</h3>
         {#if learnedList.length === 0}
           <p class="p-4 rounded-xl bg-[var(--bg-low)] text-xs text-[var(--text-muted)]">
             Belum ada merchant yang dipelajari. Setiap kali Anda mengganti kategori saat impor mutasi atau di riwayat, merchant akan tersimpan di sini.
           </p>
         {:else}
-          <div class="max-h-60 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)]">
+          <div class="max-h-60 overflow-y-auto overflow-x-hidden divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)]">
             {#each learnedList as item}
-              <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs min-w-0">
                 <div class="min-w-0">
                   <p class="font-semibold truncate">{item.cleanMerchant}</p>
-                  <p class="text-[var(--text-muted)]">{item.categoryName} · {item.manual ? 'Koreksi Anda' : `Riwayat ${item.count}x`}</p>
+                  <p class="text-[var(--text-muted)] truncate">{item.categoryName} · {item.manual ? 'Koreksi Anda' : `Riwayat ${item.count}x`}</p>
                 </div>
                 <button
                   type="button"
                   onclick={() => forgetLearnedMerchant(item.key)}
                   aria-label={`Lupakan ${item.cleanMerchant}`}
-                  class="px-2.5 min-h-[32px] rounded-lg text-[var(--secondary)] hover:bg-[var(--secondary-soft)] font-semibold"
+                  class="px-2.5 min-h-[32px] rounded-lg text-[var(--secondary)] hover:bg-[var(--secondary-soft)] font-semibold shrink-0"
                 >
                   Lupakan
                 </button>
@@ -414,32 +415,32 @@
       </div>
 
       <!-- Manual Rules -->
-      <div class="space-y-2.5">
+      <div class="space-y-2.5 min-w-0">
         <h3 class="text-sm font-bold">Aturan Kata Kunci Tambahan ({dm.rules.length})</h3>
-        <form onsubmit={addRule} class="flex flex-wrap gap-2">
+        <form onsubmit={addRule} class="flex flex-wrap gap-2 min-w-0">
           <label for="rule-kw" class="sr-only">Kata kunci</label>
           <input id="rule-kw" type="text" required class="input-control flex-1 min-w-[140px] !min-h-[38px] text-xs" bind:value={newRuleKw} placeholder="Misal: kopi,warung" />
           <label for="rule-cat" class="sr-only">Kategori aturan</label>
-          <select id="rule-cat" class="input-control !min-h-[38px] text-xs" bind:value={newRuleCat}>
+          <select id="rule-cat" class="input-control !min-h-[38px] text-xs max-w-full" bind:value={newRuleCat}>
             {#each dm.categories as cat}
               <option value={cat.id}>{cat.name}</option>
             {/each}
           </select>
-          <button type="submit" disabled={busy} class="btn-secondary !min-h-[38px] text-xs">Tambah</button>
+          <button type="submit" disabled={busy} class="btn-secondary !min-h-[38px] text-xs shrink-0">Tambah</button>
         </form>
 
-        <div class="max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)]">
+        <div class="max-h-48 overflow-y-auto overflow-x-hidden divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)]">
           {#each dm.rules as r (r.id)}
-            <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
-              <div class="min-w-0">
-                <p class="font-medium truncate">{r.keyword}</p>
-                <p class="text-[var(--text-muted)]">{r.category_name}</p>
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs min-w-0">
+              <div class="min-w-0 flex-1 overflow-hidden">
+                <p class="font-medium break-all leading-snug">{r.keyword}</p>
+                <p class="text-[var(--text-muted)] truncate">{r.category_name}</p>
               </div>
               <button
                 type="button"
                 onclick={() => removeRule(r.id)}
                 aria-label={`Hapus aturan ${r.keyword}`}
-                class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--secondary)] hover:bg-[var(--secondary-soft)]"
+                class="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--secondary)] hover:bg-[var(--secondary-soft)] shrink-0"
               >
                 <Icon name="trash" size={14} />
               </button>
@@ -574,6 +575,9 @@
       </div>
     </section>
   </div>
+
+  <!-- Bridge API Token Management (Bumiayu Hall) -->
+  <BridgeTokenSection />
 
   <!-- Compact Version & Release Notes Footer -->
   <footer class="card-tonal px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">

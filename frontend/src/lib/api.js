@@ -131,6 +131,9 @@ export const serverApi = {
 
   exportBackupJson: () => request('./api/v1/backup/export'),
   restoreBackupJson: (payload) => request('./api/v1/backup/restore', { method: 'POST', body: JSON.stringify(payload) }),
+  getBridgeTokens: () => request('./api/bridge/v1/tokens'),
+  createBridgeToken: (body) => request('./api/bridge/v1/tokens', { method: 'POST', body: JSON.stringify(body) }),
+  revokeBridgeToken: (id) => request(`./api/bridge/v1/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   downloadCsv: async () => {
     const res = await request('./api/v1/export', { headers: {} });
     const blob = await res.blob();

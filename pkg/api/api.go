@@ -94,6 +94,9 @@ func (h *APIHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/backup/status", h.authMiddleware(h.handleBackupStatus))
 	mux.HandleFunc("/api/v1/backup/export", h.authMiddleware(h.handleBackupExport))
 	mux.HandleFunc("/api/v1/backup/restore", h.authMiddleware(h.handleBackupRestore))
+
+	// REST JSON Bridge API untuk integrasi Bumiayu Hall
+	h.registerBridgeRoutes(mux)
 }
 
 // Middleware otentikasi hemat RAM: cek memory map dulu, jika tidak ada fallback ke DB sessions
@@ -139,7 +142,7 @@ func (h *APIHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	status := ServerStatus{
 		Status:          "operational",
-		Version:         "V 04.04.000",
+		Version:         "V 04.04.001",
 		ServerUptime:    int64(time.Since(h.startTime).Seconds()),
 		MemoryFootprint: "< 15MB",
 		OOMRecovered:    true,
