@@ -86,6 +86,8 @@ func main() {
 	bridgeScopes := flag.String("bridge-scopes", "read,write", "Daftar scope token Bridge API dipisah koma (read,write)")
 	bridgeTokenList := flag.Bool("bridge-token-list", false, "Tampilkan daftar token Bridge API (tanpa secret/hash)")
 	bridgeTokenRevoke := flag.String("bridge-token-revoke", "", "Cabut token Bridge API berdasarkan ID")
+	bridgeOwner := flag.String("bridge-owner", "", "Username atau ID pengguna pemilik token Bridge API (opsional)")
+	bridgeDefaultAccount := flag.String("bridge-default-account", "", "ID dompet/akun default untuk token Bridge API (opsional)")
 	flag.Parse()
 
 	if *showVersion {
@@ -236,7 +238,20 @@ func main() {
 	if bridgeCLIMode {
 		if label := strings.TrimSpace(*bridgeTokenCreate); label != "" {
 			scopes := strings.Split(*bridgeScopes, ",")
-			created, err := api.CreateBridgeToken(database, label, scopes)
+			opts := api.BridgeTokenOptions{
+				DefaultAccountID: strings.TrimSpace(*bridgeDefaultAccount),
+			}
+			if ownerRef := strings.TrimSpace(*bridgeOwner); ownerRef != "" {
+				oID, oUser, oRole, err := api.ResolveBridgeOwnerByRef(database, ownerRef)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+					os.Exit(1)
+				}
+				opts.OwnerUserID = oID
+				opts.OwnerUsername = oUser
+				opts.OwnerRole = oRole
+			}
+			created, err := api.CreateBridgeTokenWithOptions(database, label, scopes, opts)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 				os.Exit(1)
@@ -244,6 +259,12 @@ func main() {
 			fmt.Printf("ID     : %s\n", created.ID)
 			fmt.Printf("Label  : %s\n", created.Label)
 			fmt.Printf("Scopes : %s\n", strings.Join(created.Scopes, ","))
+			if created.OwnerUsername != "" {
+				fmt.Printf("Owner  : %s (%s, id=%s)\n", created.OwnerUsername, created.OwnerRole, created.OwnerUserID)
+			}
+			if created.DefaultAccountID != "" {
+				fmt.Printf("Account: %s\n", created.DefaultAccountID)
+			}
 			fmt.Printf("Token  : %s\n", created.Token)
 			fmt.Println("Catatan: Simpan token di atas sekarang karena hanya ditampilkan sekali.")
 			return
@@ -263,7 +284,15 @@ func main() {
 				if !t.Active {
 					status = "dicabut"
 				}
-				fmt.Printf("%s | %s | scopes=%s | status=%s\n", t.ID, t.Label, strings.Join(t.Scopes, ","), status)
+				ownerStr := "-"
+				if t.OwnerUsername != "" {
+					ownerStr = fmt.Sprintf("%s(%s)", t.OwnerUsername, t.OwnerRole)
+				}
+				accStr := "-"
+				if t.DefaultAccountID != "" {
+					accStr = t.DefaultAccountID
+				}
+				fmt.Printf("%s | %s | scopes=%s | owner=%s | default_account=%s | status=%s\n", t.ID, t.Label, strings.Join(t.Scopes, ","), ownerStr, accStr, status)
 			}
 			return
 		}

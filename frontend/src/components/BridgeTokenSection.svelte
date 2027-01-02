@@ -11,12 +11,19 @@
   let confirmRevokeId = $state('');
 
   let label = $state('');
+  let defaultAccountId = $state('');
   let scopeRead = $state(true);
   let scopeWrite = $state(true);
   let formError = $state('');
 
   let newlyCreated = $state(null);
   let copied = $state(false);
+
+  function resolveAccountName(accId) {
+    if (!accId) return '';
+    const found = dm.accounts.find((a) => a.id === accId);
+    return found?.name || accId;
+  }
 
   $effect(() => {
     if (dm.mode === 'server') {
@@ -77,9 +84,14 @@
     creating = true;
     copied = false;
     try {
-      const created = await serverApi.createBridgeToken({ label: cleanLabel, scopes });
+      const payload = { label: cleanLabel, scopes };
+      if (defaultAccountId) {
+        payload.default_account_id = defaultAccountId;
+      }
+      const created = await serverApi.createBridgeToken(payload);
       newlyCreated = created;
       label = '';
+      defaultAccountId = '';
       scopeRead = true;
       scopeWrite = true;
       await loadTokens();
@@ -139,7 +151,7 @@
       <div class="min-w-0">
         <h2 class="text-lg font-bold">Bridge API (Bumiayu Hall)</h2>
         <p class="text-xs sm:text-sm text-[var(--text-muted)]">
-          Kelola token akses terbatas untuk menghubungkan Asisten AI Bumiayu Hall ke endpoint <code>/api/bridge/v1/</code>. Token disimpan sebagai hash SHA-256 dan nilai aslinya hanya ditampilkan sekali.
+          Kelola token akses terbatas untuk menghubungkan Asisten AI Bumiayu Hall ke endpoint <code>/api/bridge/v1/</code>. Token terikat ke pemilik akun, disimpan sebagai hash SHA-256, dan nilai aslinya hanya ditampilkan sekali.
         </p>
       </div>
     </div>
@@ -164,9 +176,9 @@
     </div>
   {:else}
     <!-- Create Token Form -->
-    <form onsubmit={handleCreate} class="p-4 rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)] space-y-3">
-      <div class="grid sm:grid-cols-3 gap-3 items-end">
-        <div class="sm:col-span-2 min-w-0">
+    <form onsubmit={handleCreate} class="p-4 rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)] space-y-3 min-w-0">
+      <div class="grid sm:grid-cols-2 gap-3 min-w-0">
+        <div class="min-w-0">
           <label for="bridge-token-label" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
             Label Integrasi
           </label>
@@ -179,26 +191,44 @@
             placeholder="Bumiayu Hall"
           />
         </div>
+        <div class="min-w-0">
+          <label for="bridge-default-account" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            Dompet Default (Opsional)
+          </label>
+          <select
+            id="bridge-default-account"
+            class="input-control w-full"
+            bind:value={defaultAccountId}
+          >
+            <option value="">Otomatis (dompet tunai pertama)</option>
+            {#each dm.accounts as acc (acc.id)}
+              <option value={acc.id}>{acc.name} ({acc.type})</option>
+            {/each}
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+        <fieldset class="flex flex-wrap items-center gap-4 min-w-0">
+          <legend class="sr-only">Izin scope token</legend>
+          <label class="inline-flex items-center gap-2 min-h-[36px] text-xs sm:text-sm font-medium text-[var(--text-primary)]">
+            <input type="checkbox" class="w-4 h-4 rounded" bind:checked={scopeRead} />
+            <span>Baca ringkasan &amp; akun (<code>read</code>)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 min-h-[36px] text-xs sm:text-sm font-medium text-[var(--text-primary)]">
+            <input type="checkbox" class="w-4 h-4 rounded" bind:checked={scopeWrite} />
+            <span>Simpan transaksi (<code>write</code>)</span>
+          </label>
+        </fieldset>
+
         <button
           type="submit"
           disabled={creating}
-          class="btn-primary !min-h-[44px] w-full text-sm"
+          class="btn-primary !min-h-[44px] w-full sm:w-auto sm:px-6 text-sm shrink-0"
         >
           {creating ? 'Membuat...' : 'Buat Token'}
         </button>
       </div>
-
-      <fieldset class="flex flex-wrap items-center gap-4 pt-1">
-        <legend class="sr-only">Izin scope token</legend>
-        <label class="inline-flex items-center gap-2 min-h-[36px] text-xs sm:text-sm font-medium text-[var(--text-primary)]">
-          <input type="checkbox" class="w-4 h-4 rounded" bind:checked={scopeRead} />
-          <span>Baca ringkasan &amp; akun (<code>read</code>)</span>
-        </label>
-        <label class="inline-flex items-center gap-2 min-h-[36px] text-xs sm:text-sm font-medium text-[var(--text-primary)]">
-          <input type="checkbox" class="w-4 h-4 rounded" bind:checked={scopeWrite} />
-          <span>Simpan transaksi (<code>write</code>)</span>
-        </label>
-      </fieldset>
 
       {#if formError}
         <p class="text-xs font-semibold text-[var(--secondary)]" role="alert">{formError}</p>
@@ -208,17 +238,30 @@
     <!-- One-time Secret Reveal Panel -->
     {#if newlyCreated}
       <div
-        class="p-4 rounded-2xl bg-[var(--zest-soft)] border border-[var(--border-strong)] space-y-3"
+        class="p-4 rounded-2xl bg-[var(--zest-soft)] border border-[var(--border-strong)] space-y-3 min-w-0"
         role="region"
         aria-label="Token bridge baru yang hanya ditampilkan sekali"
       >
         <div class="space-y-1">
-          <p class="text-sm font-bold text-[var(--on-zest-soft)]">
+          <p class="text-sm font-bold text-[var(--on-zest-soft)] break-words">
             Token "{newlyCreated.label}" siap digunakan
           </p>
           <p class="text-xs text-[var(--on-zest-soft)]">
             Salin dan simpan token ini sekarang di konfigurasi Bumiayu Hall. Setelah kotak ini ditutup, nilai token tidak dapat dilihat kembali.
           </p>
+          {#if newlyCreated.owner_username || newlyCreated.default_account_id}
+            <p class="text-xs font-semibold text-[var(--on-zest-soft)] break-words">
+              {#if newlyCreated.owner_username}
+                Pemilik: {newlyCreated.owner_username}{newlyCreated.owner_role ? ` (${newlyCreated.owner_role})` : ''}
+              {/if}
+              {#if newlyCreated.owner_username && newlyCreated.default_account_id}
+                {' · '}
+              {/if}
+              {#if newlyCreated.default_account_id}
+                Dompet default: {resolveAccountName(newlyCreated.default_account_id)}
+              {/if}
+            </p>
+          {/if}
         </div>
 
         <div class="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs sm:text-sm num text-[var(--text-primary)] break-all select-all">
@@ -259,11 +302,11 @@
         <p class="text-xs text-[var(--text-muted)]">Buat token baru lewat formulir di atas untuk menghubungkan Bumiayu Hall.</p>
       </div>
     {:else}
-      <div class="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden">
+      <div class="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden min-w-0">
         {#each tokens as tok (tok.id)}
           <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--bg-surface)] min-w-0">
             <div class="min-w-0 space-y-1.5">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <span class="text-sm font-bold text-[var(--text-primary)] break-words">{tok.label}</span>
                 <span
                   class="px-2 py-0.5 rounded-md text-[11px] font-bold
@@ -278,6 +321,16 @@
                     {sc}
                   </span>
                 {/each}
+                {#if tok.owner_username}
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--on-accent-soft)] max-w-full break-words">
+                    Pemilik: {tok.owner_username}{tok.owner_role ? ` (${tok.owner_role})` : ''}
+                  </span>
+                {/if}
+                {#if tok.default_account_id}
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--zest-soft)] text-[var(--on-zest-soft)] max-w-full break-words">
+                    Dompet: {resolveAccountName(tok.default_account_id)}
+                  </span>
+                {/if}
               </div>
               <p class="text-xs text-[var(--text-muted)] break-words">
                 ID: <span class="num">{tok.id}</span> · Dibuat: {formatUnixTime(tok.created_at)} · Terakhir dipakai: {formatUnixTime(tok.last_used_at)}

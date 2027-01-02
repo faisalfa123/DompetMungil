@@ -359,3 +359,253 @@ func TestBridgeCORSAndUnknownRoute(t *testing.T) {
 		t.Fatalf("expected 404 NOT_FOUND, got %d %s", w404.Code, w404.Body.String())
 	}
 }
+
+func TestBridgeOwnershipMigrationAttributionAndPrivacy(t *testing.T) {
+	// 1. Simulate pre-V04.04.002 bridge_tokens schema without ownership/default columns
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "legacy.db")
+	key := []byte("01234567890123456789012345678901")
+	legacyDB, err := db.InitDB(dbPath, key)
+	if err != nil {
+		t.Fatalf("InitDB failed: %v", err)
+	}
+	// Replace bridge_tokens with old schema + insert a legacy row
+	legacyTok := "bhb_legacy_token_value_1234567890abcdef"
+	legacyHash := hashBridgeToken(legacyTok)
+	_, err = legacyDB.GetConn().Exec(`
+		DROP TABLE bridge_tokens;
+		CREATE TABLE bridge_tokens (
+			id TEXT PRIMARY KEY,
+			label TEXT NOT NULL,
+			token_hash TEXT UNIQUE NOT NULL,
+			scopes TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			last_used_at INTEGER,
+			revoked_at INTEGER
+		);
+		INSERT INTO bridge_tokens (id, label, token_hash, scopes, created_at)
+		VALUES ('bt_legacy', 'Legacy Bot', ?, '["read","write"]', 1700000000);
+	`, legacyHash)
+	if err != nil {
+		legacyDB.Close()
+		t.Fatalf("setup legacy table failed: %v", err)
+	}
+	_ = legacyDB.Close()
+
+	// Re-open via db.InitDB to trigger idempotent ALTER TABLE migration
+	database, err := db.InitDB(dbPath, key)
+	if err != nil {
+		t.Fatalf("re-InitDB migration failed: %v", err)
+	}
+	defer database.Close()
+
+	h := NewAPIHandler(database)
+	mux := http.NewServeMux()
+	h.RegisterRoutes(mux)
+
+	// Legacy token must still authenticate and fall back user_id to bridge:bt_legacy
+	reqLegacyTx := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", strings.NewReader(`{"type":"expense","amount":5000,"date":"2027-01-02","note":"Legacy tx"}`))
+	reqLegacyTx.Header.Set("X-Bridge-Token", legacyTok)
+	wLegacyTx := httptest.NewRecorder()
+	mux.ServeHTTP(wLegacyTx, reqLegacyTx)
+	if wLegacyTx.Code != http.StatusCreated {
+		t.Fatalf("legacy tx failed: %d %s", wLegacyTx.Code, wLegacyTx.Body.String())
+	}
+	var legacyResp struct {
+		ID     string `json:"id"`
+		UserID string `json:"user_id"`
+	}
+	_ = json.Unmarshal(wLegacyTx.Body.Bytes(), &legacyResp)
+	if legacyResp.UserID != "bridge:bt_legacy" {
+		t.Fatalf("expected legacy fallback user_id bridge:bt_legacy, got %q", legacyResp.UserID)
+	}
+
+	// 2. Create parent admin user (suami) and child user (anak)
+	initParent, _ := json.Marshal(map[string]string{
+		"username":     "ayah_budi",
+		"password":     "password123",
+		"account_mode": "family",
+		"role":         "suami",
+	})
+	wP := httptest.NewRecorder()
+	mux.ServeHTTP(wP, httptest.NewRequest(http.MethodPost, "/api/v1/auth/init", bytes.NewReader(initParent)))
+	if wP.Code != http.StatusCreated {
+		t.Fatalf("init parent failed: %d %s", wP.Code, wP.Body.String())
+	}
+	var parentAuth struct {
+		Token  string `json:"token"`
+		UserID string `json:"user_id"`
+	}
+	_ = json.Unmarshal(wP.Body.Bytes(), &parentAuth)
+
+	// Add distinct anak user directly (initAdmin uses Unix seconds for ID)
+	_, err = database.GetConn().Exec(
+		`INSERT INTO users (id, username, password_hash, account_mode, role) VALUES ('usr_anak_1', 'adik_rani', 'unused', 'family', 'anak')`,
+	)
+	if err != nil {
+		t.Fatalf("insert anak user failed: %v", err)
+	}
+	anakSession := "sess_anak_test_token"
+	_, err = database.GetConn().Exec(
+		`INSERT INTO sessions (token, user_id, username, account_mode, role, expires_at) VALUES (?, 'usr_anak_1', 'adik_rani', 'family', 'anak', datetime('now', '+1 day'))`,
+		anakSession,
+	)
+	if err != nil {
+		t.Fatalf("insert anak session failed: %v", err)
+	}
+
+	// 3. Invalid default_account_id -> 400 VALIDATION_ERROR
+	badAccReq := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/tokens", strings.NewReader(`{"label":"Bad Acc","scopes":["read"],"default_account_id":"acc_missing"}`))
+	badAccReq.Header.Set("X-Auth-Token", parentAuth.Token)
+	wBadAcc := httptest.NewRecorder()
+	mux.ServeHTTP(wBadAcc, badAccReq)
+	if wBadAcc.Code != http.StatusBadRequest || !strings.Contains(wBadAcc.Body.String(), "VALIDATION_ERROR") {
+		t.Fatalf("expected 400 for missing default_account_id, got %d %s", wBadAcc.Code, wBadAcc.Body.String())
+	}
+
+	// 4. Anak cannot create token for another user -> 403 INSUFFICIENT_SCOPE
+	anakOverrideBody, _ := json.Marshal(map[string]interface{}{
+		"label":         "Spoof",
+		"scopes":        []string{"read"},
+		"owner_user_id": parentAuth.UserID,
+	})
+	reqSpoof := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/tokens", bytes.NewReader(anakOverrideBody))
+	reqSpoof.Header.Set("X-Auth-Token", anakSession)
+	wSpoof := httptest.NewRecorder()
+	mux.ServeHTTP(wSpoof, reqSpoof)
+	if wSpoof.Code != http.StatusForbidden || !strings.Contains(wSpoof.Body.String(), "INSUFFICIENT_SCOPE") {
+		t.Fatalf("expected 403 for anak owner override, got %d %s", wSpoof.Code, wSpoof.Body.String())
+	}
+
+	// 5. Parent creates own token (auto-bound owner) with default_account_id = acc_bank
+	pTokBody, _ := json.Marshal(map[string]interface{}{
+		"label":              "Hall Ayah",
+		"scopes":             []string{"read", "write"},
+		"default_account_id": "acc_bank",
+	})
+	reqPTok := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/tokens", bytes.NewReader(pTokBody))
+	reqPTok.Header.Set("X-Auth-Token", parentAuth.Token)
+	wPTok := httptest.NewRecorder()
+	mux.ServeHTTP(wPTok, reqPTok)
+	if wPTok.Code != http.StatusCreated {
+		t.Fatalf("parent create token failed: %d %s", wPTok.Code, wPTok.Body.String())
+	}
+	var parentTok BridgeTokenCreated
+	_ = json.Unmarshal(wPTok.Body.Bytes(), &parentTok)
+	if parentTok.OwnerUserID != parentAuth.UserID || parentTok.OwnerUsername != "ayah_budi" || parentTok.OwnerRole != "suami" || parentTok.DefaultAccountID != "acc_bank" {
+		t.Fatalf("unexpected parent token metadata: %+v", parentTok)
+	}
+
+	// 6. Admin creates token on behalf of anak user with default_account_id = acc_ewallet
+	aTokBody, _ := json.Marshal(map[string]interface{}{
+		"label":              "Hall Rani",
+		"scopes":             []string{"read", "write"},
+		"owner_user_id":      "usr_anak_1",
+		"default_account_id": "acc_ewallet",
+	})
+	reqATok := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/tokens", bytes.NewReader(aTokBody))
+	reqATok.Header.Set("X-Auth-Token", parentAuth.Token)
+	wATok := httptest.NewRecorder()
+	mux.ServeHTTP(wATok, reqATok)
+	if wATok.Code != http.StatusCreated {
+		t.Fatalf("admin create anak token failed: %d %s", wATok.Code, wATok.Body.String())
+	}
+	var anakTok BridgeTokenCreated
+	_ = json.Unmarshal(wATok.Body.Bytes(), &anakTok)
+	if anakTok.OwnerUserID != "usr_anak_1" || anakTok.OwnerUsername != "adik_rani" || anakTok.OwnerRole != "anak" || anakTok.DefaultAccountID != "acc_ewallet" {
+		t.Fatalf("unexpected anak token metadata: %+v", anakTok)
+	}
+
+	// 7. GET /health returns owner metadata and default_account_id
+	reqHealth := httptest.NewRequest(http.MethodGet, "/api/bridge/v1/health", nil)
+	reqHealth.Header.Set("X-Bridge-Token", parentTok.Token)
+	wHealth := httptest.NewRecorder()
+	mux.ServeHTTP(wHealth, reqHealth)
+	if wHealth.Code != http.StatusOK {
+		t.Fatalf("health failed: %d %s", wHealth.Code, wHealth.Body.String())
+	}
+	var hResp map[string]interface{}
+	_ = json.Unmarshal(wHealth.Body.Bytes(), &hResp)
+	if hResp["owner_user_id"] != parentAuth.UserID || hResp["owner_username"] != "ayah_budi" || hResp["owner_role"] != "suami" || hResp["default_account_id"] != "acc_bank" {
+		t.Fatalf("unexpected /health owner fields: %+v", hResp)
+	}
+
+	// 8. POST /transactions without account_id uses owner_user_id and default_account_id
+	reqPTx := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", strings.NewReader(`{"type":"expense","amount":50000,"date":"2027-01-02","note":"Belanja Ayah"}`))
+	reqPTx.Header.Set("X-Bridge-Token", parentTok.Token)
+	wPTx := httptest.NewRecorder()
+	mux.ServeHTTP(wPTx, reqPTx)
+	if wPTx.Code != http.StatusCreated {
+		t.Fatalf("parent tx failed: %d %s", wPTx.Code, wPTx.Body.String())
+	}
+	var pTxResp struct {
+		ID        string `json:"id"`
+		UserID    string `json:"user_id"`
+		AccountID string `json:"account_id"`
+	}
+	_ = json.Unmarshal(wPTx.Body.Bytes(), &pTxResp)
+	if pTxResp.UserID != parentAuth.UserID || pTxResp.AccountID != "acc_bank" {
+		t.Fatalf("expected parent owner_user_id & acc_bank, got %+v", pTxResp)
+	}
+	var dbUserID string
+	_ = database.GetConn().QueryRow(`SELECT user_id FROM transactions WHERE id = ?`, pTxResp.ID).Scan(&dbUserID)
+	if dbUserID != parentAuth.UserID {
+		t.Fatalf("DB user_id mismatch: got %q want %q", dbUserID, parentAuth.UserID)
+	}
+
+	// Anak tx omits account_id -> uses acc_ewallet and usr_anak_1
+	reqATx := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", strings.NewReader(`{"type":"expense","amount":12000,"date":"2027-01-02","note":"Jajan Rani"}`))
+	reqATx.Header.Set("X-Bridge-Token", anakTok.Token)
+	wATx := httptest.NewRecorder()
+	mux.ServeHTTP(wATx, reqATx)
+	if wATx.Code != http.StatusCreated {
+		t.Fatalf("anak tx failed: %d %s", wATx.Code, wATx.Body.String())
+	}
+
+	// Explicit account_id overrides default_account_id
+	reqOverrideTx := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", strings.NewReader(`{"account_id":"acc_dompet","type":"expense","amount":8000,"date":"2027-01-02","note":"Parkir"}`))
+	reqOverrideTx.Header.Set("X-Bridge-Token", parentTok.Token)
+	wOverrideTx := httptest.NewRecorder()
+	mux.ServeHTTP(wOverrideTx, reqOverrideTx)
+	if wOverrideTx.Code != http.StatusCreated || !strings.Contains(wOverrideTx.Body.String(), `"account_id":"acc_dompet"`) {
+		t.Fatalf("explicit account_id override failed: %d %s", wOverrideTx.Code, wOverrideTx.Body.String())
+	}
+
+	// 9. GET /summary privacy: anak sees only own transaction (12000), parent sees all (75000)
+	reqAnakSum := httptest.NewRequest(http.MethodGet, "/api/bridge/v1/summary?month=2027-01", nil)
+	reqAnakSum.Header.Set("X-Bridge-Token", anakTok.Token)
+	wAnakSum := httptest.NewRecorder()
+	mux.ServeHTTP(wAnakSum, reqAnakSum)
+	if wAnakSum.Code != http.StatusOK {
+		t.Fatalf("anak summary failed: %d %s", wAnakSum.Code, wAnakSum.Body.String())
+	}
+	if !strings.Contains(wAnakSum.Body.String(), "Jajan Rani") || strings.Contains(wAnakSum.Body.String(), "Belanja Ayah") {
+		t.Fatalf("anak summary leaked other user transactions: %s", wAnakSum.Body.String())
+	}
+
+	reqParentSum := httptest.NewRequest(http.MethodGet, "/api/bridge/v1/summary?month=2027-01", nil)
+	reqParentSum.Header.Set("X-Bridge-Token", parentTok.Token)
+	wParentSum := httptest.NewRecorder()
+	mux.ServeHTTP(wParentSum, reqParentSum)
+	if !strings.Contains(wParentSum.Body.String(), "Belanja Ayah") || !strings.Contains(wParentSum.Body.String(), "Jajan Rani") {
+		t.Fatalf("parent summary missing household transactions: %s", wParentSum.Body.String())
+	}
+
+	// 10. GET /tokens scoping & no secret leak
+	reqAnakList := httptest.NewRequest(http.MethodGet, "/api/bridge/v1/tokens", nil)
+	reqAnakList.Header.Set("X-Auth-Token", anakSession)
+	wAnakList := httptest.NewRecorder()
+	mux.ServeHTTP(wAnakList, reqAnakList)
+	rawAnakList := wAnakList.Body.String()
+	if !strings.Contains(rawAnakList, "Hall Rani") || strings.Contains(rawAnakList, "Hall Ayah") || strings.Contains(rawAnakList, "bhb_") || strings.Contains(rawAnakList, "token_hash") {
+		t.Fatalf("unexpected anak GET /tokens response: %s", rawAnakList)
+	}
+	// Anak cannot revoke parent's token
+	reqAnakDel := httptest.NewRequest(http.MethodDelete, "/api/bridge/v1/tokens/"+parentTok.ID, nil)
+	reqAnakDel.Header.Set("X-Auth-Token", anakSession)
+	wAnakDel := httptest.NewRecorder()
+	mux.ServeHTTP(wAnakDel, reqAnakDel)
+	if wAnakDel.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when anak tries revoking parent token, got %d", wAnakDel.Code)
+	}
+}

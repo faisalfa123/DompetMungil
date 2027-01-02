@@ -32,29 +32,77 @@ var (
 	bridgeDatePattern  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )
 
+type BridgeTokenOptions struct {
+	OwnerUserID      string
+	OwnerUsername    string
+	OwnerRole        string
+	DefaultAccountID string
+}
+
 type BridgeTokenCreated struct {
-	OK        bool     `json:"ok"`
-	ID        string   `json:"id"`
-	Token     string   `json:"token"`
-	Label     string   `json:"label"`
-	Scopes    []string `json:"scopes"`
-	CreatedAt int64    `json:"created_at"`
+	OK               bool     `json:"ok"`
+	ID               string   `json:"id"`
+	Token            string   `json:"token"`
+	Label            string   `json:"label"`
+	Scopes           []string `json:"scopes"`
+	OwnerUserID      string   `json:"owner_user_id"`
+	OwnerUsername    string   `json:"owner_username"`
+	OwnerRole        string   `json:"owner_role"`
+	DefaultAccountID string   `json:"default_account_id"`
+	CreatedAt        int64    `json:"created_at"`
 }
 
 type BridgeTokenView struct {
-	ID         string   `json:"id"`
-	Label      string   `json:"label"`
-	Scopes     []string `json:"scopes"`
-	CreatedAt  int64    `json:"created_at"`
-	LastUsedAt *int64   `json:"last_used_at"`
-	RevokedAt  *int64   `json:"revoked_at"`
-	Active     bool     `json:"active"`
+	ID               string   `json:"id"`
+	Label            string   `json:"label"`
+	Scopes           []string `json:"scopes"`
+	OwnerUserID      string   `json:"owner_user_id"`
+	OwnerUsername    string   `json:"owner_username"`
+	OwnerRole        string   `json:"owner_role"`
+	DefaultAccountID string   `json:"default_account_id"`
+	CreatedAt        int64    `json:"created_at"`
+	LastUsedAt       *int64   `json:"last_used_at"`
+	RevokedAt        *int64   `json:"revoked_at"`
+	Active           bool     `json:"active"`
 }
 
 type bridgeTokenPrincipal struct {
-	ID     string
-	Label  string
-	Scopes []string
+	ID               string
+	Label            string
+	Scopes           []string
+	OwnerUserID      string
+	OwnerUsername    string
+	OwnerRole        string
+	DefaultAccountID string
+}
+
+func isBridgeAdminRole(role string) bool {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "admin", "suami", "istri", "personal":
+		return true
+	default:
+		return false
+	}
+}
+
+// ResolveBridgeOwnerByRef resolves a user by exact ID or username for token ownership binding.
+func ResolveBridgeOwnerByRef(database *db.Database, ref string) (string, string, string, error) {
+	clean := strings.TrimSpace(ref)
+	if clean == "" {
+		return "", "", "", errors.New("referensi pemilik token tidak boleh kosong")
+	}
+	var id, username, role string
+	err := database.GetConn().QueryRow(
+		`SELECT id, username, role FROM users WHERE id = ? OR username = ? LIMIT 1`,
+		clean, clean,
+	).Scan(&id, &username, &role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", "", fmt.Errorf("pengguna pemilik '%s' tidak ditemukan", clean)
+	}
+	if err != nil {
+		return "", "", "", errors.New("gagal memeriksa pengguna pemilik token")
+	}
+	return id, username, role, nil
 }
 
 func (p bridgeTokenPrincipal) hasScope(scope string) bool {
@@ -112,9 +160,15 @@ func randomHexID(prefix string, byteLen int) (string, error) {
 	return prefix + hex.EncodeToString(buf), nil
 }
 
-// CreateBridgeToken creates a scoped integration token, persists only its SHA-256 hash,
-// and returns the plaintext token once for display.
+// CreateBridgeToken creates a scoped integration token without explicit owner binding
+// (kept backward-compatible for callers that do not pass ownership options).
 func CreateBridgeToken(database *db.Database, label string, scopes []string) (BridgeTokenCreated, error) {
+	return CreateBridgeTokenWithOptions(database, label, scopes, BridgeTokenOptions{})
+}
+
+// CreateBridgeTokenWithOptions creates a scoped integration token bound to an optional
+// owner user and default account, persisting only its SHA-256 hash.
+func CreateBridgeTokenWithOptions(database *db.Database, label string, scopes []string, opts BridgeTokenOptions) (BridgeTokenCreated, error) {
 	cleanLabel := strings.TrimSpace(label)
 	if cleanLabel == "" || len([]rune(cleanLabel)) > 80 {
 		return BridgeTokenCreated{}, errors.New("label token wajib diisi (1 sampai 80 karakter)")
@@ -122,6 +176,23 @@ func CreateBridgeToken(database *db.Database, label string, scopes []string) (Br
 	normScopes, err := normalizeBridgeScopes(scopes)
 	if err != nil {
 		return BridgeTokenCreated{}, err
+	}
+
+	ownerID := strings.TrimSpace(opts.OwnerUserID)
+	ownerUser := strings.TrimSpace(opts.OwnerUsername)
+	ownerRole := strings.TrimSpace(opts.OwnerRole)
+	defaultAccID := strings.TrimSpace(opts.DefaultAccountID)
+
+	if defaultAccID != "" {
+		var foundID string
+		err := database.GetConn().QueryRow(`SELECT id FROM accounts WHERE id = ?`, defaultAccID).Scan(&foundID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return BridgeTokenCreated{}, fmt.Errorf("dompet default '%s' tidak ditemukan", defaultAccID)
+		}
+		if err != nil {
+			return BridgeTokenCreated{}, errors.New("gagal memvalidasi dompet default")
+		}
+		defaultAccID = foundID
 	}
 
 	rawBytes := make([]byte, 32)
@@ -142,30 +213,53 @@ func CreateBridgeToken(database *db.Database, label string, scopes []string) (Br
 	now := time.Now().Unix()
 
 	_, err = database.GetConn().Exec(
-		`INSERT INTO bridge_tokens (id, label, token_hash, scopes, created_at) VALUES (?, ?, ?, ?, ?)`,
-		id, cleanLabel, tokenHash, string(scopesJSON), now,
+		`INSERT INTO bridge_tokens (id, label, token_hash, scopes, owner_user_id, owner_username, owner_role, default_account_id, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, cleanLabel, tokenHash, string(scopesJSON), ownerID, ownerUser, ownerRole, defaultAccID, now,
 	)
 	if err != nil {
 		return BridgeTokenCreated{}, errors.New("gagal menyimpan token bridge ke database")
 	}
 
 	return BridgeTokenCreated{
-		OK:        true,
-		ID:        id,
-		Token:     rawToken,
-		Label:     cleanLabel,
-		Scopes:    normScopes,
-		CreatedAt: now,
+		OK:               true,
+		ID:               id,
+		Token:            rawToken,
+		Label:            cleanLabel,
+		Scopes:           normScopes,
+		OwnerUserID:      ownerID,
+		OwnerUsername:    ownerUser,
+		OwnerRole:        ownerRole,
+		DefaultAccountID: defaultAccID,
+		CreatedAt:        now,
 	}, nil
 }
 
-// ListBridgeTokens returns bridge token metadata without exposing token hashes or plaintext secrets.
+// ListBridgeTokens returns all bridge token metadata without exposing token hashes or plaintext secrets.
 func ListBridgeTokens(database *db.Database) ([]BridgeTokenView, error) {
-	rows, err := database.GetConn().Query(`
-		SELECT id, label, scopes, created_at, last_used_at, revoked_at
-		FROM bridge_tokens
-		ORDER BY created_at DESC, id DESC
-	`)
+	return ListBridgeTokensForUser(database, "", "admin")
+}
+
+// ListBridgeTokensForUser lists all tokens for admin roles or only tokens owned by userID for non-admin roles.
+func ListBridgeTokensForUser(database *db.Database, userID, role string) ([]BridgeTokenView, error) {
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if isBridgeAdminRole(role) {
+		rows, err = database.GetConn().Query(`
+			SELECT id, label, scopes, COALESCE(owner_user_id, ''), COALESCE(owner_username, ''), COALESCE(owner_role, ''), COALESCE(default_account_id, ''), created_at, last_used_at, revoked_at
+			FROM bridge_tokens
+			ORDER BY created_at DESC, id DESC
+		`)
+	} else {
+		rows, err = database.GetConn().Query(`
+			SELECT id, label, scopes, COALESCE(owner_user_id, ''), COALESCE(owner_username, ''), COALESCE(owner_role, ''), COALESCE(default_account_id, ''), created_at, last_used_at, revoked_at
+			FROM bridge_tokens
+			WHERE owner_user_id = ?
+			ORDER BY created_at DESC, id DESC
+		`, strings.TrimSpace(userID))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -174,11 +268,12 @@ func ListBridgeTokens(database *db.Database) ([]BridgeTokenView, error) {
 	list := make([]BridgeTokenView, 0)
 	for rows.Next() {
 		var (
-			id, label, scopesRaw string
-			createdAt            int64
-			lastUsedAt, revoked  sql.NullInt64
+			id, label, scopesRaw                           string
+			ownerID, ownerUser, ownerRole, defaultAccID    string
+			createdAt                                      int64
+			lastUsedAt, revoked                            sql.NullInt64
 		)
-		if err := rows.Scan(&id, &label, &scopesRaw, &createdAt, &lastUsedAt, &revoked); err != nil {
+		if err := rows.Scan(&id, &label, &scopesRaw, &ownerID, &ownerUser, &ownerRole, &defaultAccID, &createdAt, &lastUsedAt, &revoked); err != nil {
 			continue
 		}
 		var scopes []string
@@ -186,11 +281,15 @@ func ListBridgeTokens(database *db.Database) ([]BridgeTokenView, error) {
 			scopes = []string{}
 		}
 		item := BridgeTokenView{
-			ID:        id,
-			Label:     label,
-			Scopes:    scopes,
-			CreatedAt: createdAt,
-			Active:    !revoked.Valid,
+			ID:               id,
+			Label:            label,
+			Scopes:           scopes,
+			OwnerUserID:      ownerID,
+			OwnerUsername:    ownerUser,
+			OwnerRole:        ownerRole,
+			DefaultAccountID: defaultAccID,
+			CreatedAt:        createdAt,
+			Active:           !revoked.Valid,
 		}
 		if lastUsedAt.Valid {
 			v := lastUsedAt.Int64
@@ -330,7 +429,8 @@ func (h *APIHandler) authenticateBridgeToken(r *http.Request) (bridgeTokenPrinci
 
 	candHash := []byte(hashBridgeToken(rawToken))
 	rows, err := h.db.GetConn().Query(`
-		SELECT id, label, token_hash, scopes
+		SELECT id, label, token_hash, scopes,
+		       COALESCE(owner_user_id, ''), COALESCE(owner_username, ''), COALESCE(owner_role, ''), COALESCE(default_account_id, '')
 		FROM bridge_tokens
 		WHERE revoked_at IS NULL
 	`)
@@ -340,14 +440,18 @@ func (h *APIHandler) authenticateBridgeToken(r *http.Request) (bridgeTokenPrinci
 	defer rows.Close()
 
 	var (
-		matched      bool
-		matchedID    string
-		matchedLabel string
-		matchedScope string
+		matched           bool
+		matchedID         string
+		matchedLabel      string
+		matchedScope      string
+		matchedOwnerID    string
+		matchedOwnerUser  string
+		matchedOwnerRole  string
+		matchedDefaultAcc string
 	)
 	for rows.Next() {
-		var id, label, storedHash, scopesRaw string
-		if err := rows.Scan(&id, &label, &storedHash, &scopesRaw); err != nil {
+		var id, label, storedHash, scopesRaw, ownerID, ownerUser, ownerRole, defaultAcc string
+		if err := rows.Scan(&id, &label, &storedHash, &scopesRaw, &ownerID, &ownerUser, &ownerRole, &defaultAcc); err != nil {
 			continue
 		}
 		if subtle.ConstantTimeCompare(candHash, []byte(storedHash)) == 1 {
@@ -355,6 +459,10 @@ func (h *APIHandler) authenticateBridgeToken(r *http.Request) (bridgeTokenPrinci
 			matchedID = id
 			matchedLabel = label
 			matchedScope = scopesRaw
+			matchedOwnerID = ownerID
+			matchedOwnerUser = ownerUser
+			matchedOwnerRole = ownerRole
+			matchedDefaultAcc = defaultAcc
 		}
 	}
 	if !matched {
@@ -368,9 +476,13 @@ func (h *APIHandler) authenticateBridgeToken(r *http.Request) (bridgeTokenPrinci
 	_, _ = h.db.GetConn().Exec(`UPDATE bridge_tokens SET last_used_at = ? WHERE id = ?`, time.Now().Unix(), matchedID)
 
 	return bridgeTokenPrincipal{
-		ID:     matchedID,
-		Label:  matchedLabel,
-		Scopes: scopes,
+		ID:               matchedID,
+		Label:            matchedLabel,
+		Scopes:           scopes,
+		OwnerUserID:      matchedOwnerID,
+		OwnerUsername:    matchedOwnerUser,
+		OwnerRole:        matchedOwnerRole,
+		DefaultAccountID: matchedDefaultAcc,
 	}, true
 }
 
@@ -424,9 +536,13 @@ func HandleBridgeNotFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *APIHandler) handleBridgeTokens(w http.ResponseWriter, r *http.Request) {
+	authID := r.Header.Get("X-Authenticated-ID")
+	authUser := r.Header.Get("X-Authenticated-User")
+	authRole := r.Header.Get("X-Authenticated-Role")
+
 	switch r.Method {
 	case http.MethodGet:
-		list, err := ListBridgeTokens(h.db)
+		list, err := ListBridgeTokensForUser(h.db, authID, authRole)
 		if err != nil {
 			respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal membaca daftar token bridge.")
 			return
@@ -437,14 +553,45 @@ func (h *APIHandler) handleBridgeTokens(w http.ResponseWriter, r *http.Request) 
 		})
 	case http.MethodPost:
 		var req struct {
-			Label  string   `json:"label"`
-			Scopes []string `json:"scopes"`
+			Label            string   `json:"label"`
+			Scopes           []string `json:"scopes"`
+			OwnerUserID      string   `json:"owner_user_id"`
+			DefaultAccountID string   `json:"default_account_id"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Format JSON permintaan token tidak valid.")
 			return
 		}
-		created, err := CreateBridgeToken(h.db, req.Label, req.Scopes)
+
+		opts := BridgeTokenOptions{
+			OwnerUserID:      authID,
+			OwnerUsername:    authUser,
+			OwnerRole:        authRole,
+			DefaultAccountID: strings.TrimSpace(req.DefaultAccountID),
+		}
+
+		reqOwnerID := strings.TrimSpace(req.OwnerUserID)
+		if reqOwnerID != "" && reqOwnerID != authID {
+			if !isBridgeAdminRole(authRole) {
+				respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Hanya admin/orang tua yang dapat membuat token untuk pengguna lain.")
+				return
+			}
+			var oID, oUser, oRole string
+			err := h.db.GetConn().QueryRow(`SELECT id, username, role FROM users WHERE id = ? LIMIT 1`, reqOwnerID).Scan(&oID, &oUser, &oRole)
+			if errors.Is(err, sql.ErrNoRows) {
+				respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", fmt.Sprintf("owner_user_id '%s' tidak ditemukan.", reqOwnerID))
+				return
+			}
+			if err != nil {
+				respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal memvalidasi pengguna pemilik token.")
+				return
+			}
+			opts.OwnerUserID = oID
+			opts.OwnerUsername = oUser
+			opts.OwnerRole = oRole
+		}
+
+		created, err := CreateBridgeTokenWithOptions(h.db, req.Label, req.Scopes, opts)
 		if err != nil {
 			respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
 			return
@@ -465,6 +612,26 @@ func (h *APIHandler) handleBridgeTokenByID(w http.ResponseWriter, r *http.Reques
 		respondBridgeError(w, http.StatusNotFound, "NOT_FOUND", "Token bridge tidak ditemukan.")
 		return
 	}
+
+	authID := r.Header.Get("X-Authenticated-ID")
+	authRole := r.Header.Get("X-Authenticated-Role")
+	if !isBridgeAdminRole(authRole) {
+		var tokenOwner string
+		err := h.db.GetConn().QueryRow(`SELECT COALESCE(owner_user_id, '') FROM bridge_tokens WHERE id = ?`, id).Scan(&tokenOwner)
+		if errors.Is(err, sql.ErrNoRows) {
+			respondBridgeError(w, http.StatusNotFound, "NOT_FOUND", "Token bridge tidak ditemukan.")
+			return
+		}
+		if err != nil {
+			respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal memeriksa kepemilikan token bridge.")
+			return
+		}
+		if tokenOwner != authID {
+			respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Tidak diizinkan mencabut token milik pengguna lain.")
+			return
+		}
+	}
+
 	revokedAt, found, err := RevokeBridgeToken(h.db, id)
 	if err != nil {
 		respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal mencabut token bridge.")
@@ -487,11 +654,15 @@ func (h *APIHandler) handleBridgeHealth(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]interface{}{
-		"ok":          true,
-		"app":         "dompetmungil",
-		"api_version": "1",
-		"scopes":      p.Scopes,
-		"server_time": time.Now().UTC().Format(time.RFC3339),
+		"ok":                 true,
+		"app":                "dompetmungil",
+		"api_version":        "1",
+		"scopes":             p.Scopes,
+		"owner_user_id":      p.OwnerUserID,
+		"owner_username":     p.OwnerUsername,
+		"owner_role":         p.OwnerRole,
+		"default_account_id": p.DefaultAccountID,
+		"server_time":        time.Now().UTC().Format(time.RFC3339),
 	})
 }
 
@@ -556,7 +727,7 @@ func (h *APIHandler) handleBridgeCategories(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-func (h *APIHandler) handleBridgeSummary(w http.ResponseWriter, r *http.Request, _ bridgeTokenPrincipal) {
+func (h *APIHandler) handleBridgeSummary(w http.ResponseWriter, r *http.Request, p bridgeTokenPrincipal) {
 	if r.Method != http.MethodGet {
 		respondBridgeError(w, http.StatusMethodNotAllowed, "VALIDATION_ERROR", "Metode HTTP tidak diizinkan.")
 		return
@@ -575,26 +746,56 @@ func (h *APIHandler) handleBridgeSummary(w http.ResponseWriter, r *http.Request,
 	conn := h.db.GetConn()
 	var totalIncome, totalExpense, monthIncome, monthExpense, totalBalance, goalsTotal float64
 	var txCount, billsDueCount int
-	_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'income'").Scan(&totalIncome)
-	_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'expense'").Scan(&totalExpense)
-	_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'income' AND strftime('%Y-%m', date) = ?", month).Scan(&monthIncome)
-	_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'expense' AND strftime('%Y-%m', date) = ?", month).Scan(&monthExpense)
+	filterByOwner := strings.EqualFold(p.OwnerRole, "anak") && strings.TrimSpace(p.OwnerUserID) != ""
+	ownerID := strings.TrimSpace(p.OwnerUserID)
+
+	if filterByOwner {
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'income' AND user_id = ?", ownerID).Scan(&totalIncome)
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'expense' AND user_id = ?", ownerID).Scan(&totalExpense)
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'income' AND strftime('%Y-%m', date) = ? AND user_id = ?", month, ownerID).Scan(&monthIncome)
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'expense' AND strftime('%Y-%m', date) = ? AND user_id = ?", month, ownerID).Scan(&monthExpense)
+		_ = conn.QueryRow("SELECT COUNT(*) FROM transactions WHERE user_id = ?", ownerID).Scan(&txCount)
+	} else {
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'income'").Scan(&totalIncome)
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'expense'").Scan(&totalExpense)
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'income' AND strftime('%Y-%m', date) = ?", month).Scan(&monthIncome)
+		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'expense' AND strftime('%Y-%m', date) = ?", month).Scan(&monthExpense)
+		_ = conn.QueryRow("SELECT COUNT(*) FROM transactions").Scan(&txCount)
+	}
 	_ = conn.QueryRow("SELECT COALESCE(SUM(balance), 0) FROM accounts").Scan(&totalBalance)
-	_ = conn.QueryRow("SELECT COUNT(*) FROM transactions").Scan(&txCount)
 	_ = conn.QueryRow("SELECT COALESCE(SUM(current_amount), 0) FROM savings_goals").Scan(&goalsTotal)
 	_ = conn.QueryRow("SELECT COUNT(*) FROM recurring_bills WHERE active = 1 AND last_paid_month != ?", month).Scan(&billsDueCount)
 
-	rows, err := conn.Query(`
-		SELECT t.id, COALESCE(t.client_tx_id, ''), t.type, t.amount, t.date, COALESCE(t.note_enc, ''),
-		       t.account_id, COALESCE(a.name, ''), COALESCE(t.transfer_to_account_id, ''), COALESCE(a2.name, ''),
-		       t.category_id, COALESCE(c.name, '')
-		FROM transactions t
-		LEFT JOIN accounts a ON t.account_id = a.id
-		LEFT JOIN accounts a2 ON t.transfer_to_account_id = a2.id
-		LEFT JOIN categories c ON t.category_id = c.id
-		ORDER BY t.date DESC, t.created_at DESC
-		LIMIT 10
-	`)
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if filterByOwner {
+		rows, err = conn.Query(`
+			SELECT t.id, COALESCE(t.client_tx_id, ''), t.type, t.amount, t.date, COALESCE(t.note_enc, ''),
+			       t.account_id, COALESCE(a.name, ''), COALESCE(t.transfer_to_account_id, ''), COALESCE(a2.name, ''),
+			       t.category_id, COALESCE(c.name, '')
+			FROM transactions t
+			LEFT JOIN accounts a ON t.account_id = a.id
+			LEFT JOIN accounts a2 ON t.transfer_to_account_id = a2.id
+			LEFT JOIN categories c ON t.category_id = c.id
+			WHERE t.user_id = ?
+			ORDER BY t.date DESC, t.created_at DESC
+			LIMIT 10
+		`, ownerID)
+	} else {
+		rows, err = conn.Query(`
+			SELECT t.id, COALESCE(t.client_tx_id, ''), t.type, t.amount, t.date, COALESCE(t.note_enc, ''),
+			       t.account_id, COALESCE(a.name, ''), COALESCE(t.transfer_to_account_id, ''), COALESCE(a2.name, ''),
+			       t.category_id, COALESCE(c.name, '')
+			FROM transactions t
+			LEFT JOIN accounts a ON t.account_id = a.id
+			LEFT JOIN accounts a2 ON t.transfer_to_account_id = a2.id
+			LEFT JOIN categories c ON t.category_id = c.id
+			ORDER BY t.date DESC, t.created_at DESC
+			LIMIT 10
+		`)
+	}
 	if err != nil {
 		respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal membaca ringkasan transaksi.")
 		return
@@ -806,6 +1007,11 @@ func (h *APIHandler) handleBridgeTransactions(w http.ResponseWriter, r *http.Req
 		}
 	}
 
+	if req.AccountID == "" && strings.TrimSpace(p.DefaultAccountID) != "" {
+		if resolvedDefault, defErr := h.resolveBridgeAccountID(conn, strings.TrimSpace(p.DefaultAccountID)); defErr == nil {
+			req.AccountID = resolvedDefault
+		}
+	}
 	accountID, err := h.resolveBridgeAccountID(conn, req.AccountID)
 	if err != nil {
 		respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
@@ -856,10 +1062,16 @@ func (h *APIHandler) handleBridgeTransactions(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	txUserID := strings.TrimSpace(p.OwnerUserID)
+	if txUserID == "" {
+		txUserID = "bridge:" + p.ID
+	}
+
 	respPayload := map[string]interface{}{
 		"ok":                true,
 		"id":                txID,
 		"client_tx_id":      clientTxID,
+		"user_id":           txUserID,
 		"account_id":        accountID,
 		"to_account_id":     toAccountID,
 		"category_id":       categoryID,
@@ -886,7 +1098,7 @@ func (h *APIHandler) handleBridgeTransactions(w http.ResponseWriter, r *http.Req
 	_, err = sqlTx.Exec(`
 		INSERT INTO transactions (id, client_tx_id, account_id, transfer_to_account_id, category_id, type, amount, date, note_enc, user_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, txID, clientTxID, accountID, toAccountID, categoryID, req.Type, req.Amount, req.Date, noteEnc, "bridge:"+p.ID)
+	`, txID, clientTxID, accountID, toAccountID, categoryID, req.Type, req.Amount, req.Date, noteEnc, txUserID)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			respondBridgeError(w, http.StatusConflict, "CONFLICT", "Transaksi dengan client_tx_id tersebut sudah tercatat.")

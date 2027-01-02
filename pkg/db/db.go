@@ -217,6 +217,10 @@ func (d *Database) migrate() error {
 		label TEXT NOT NULL,
 		token_hash TEXT UNIQUE NOT NULL,
 		scopes TEXT NOT NULL,
+		owner_user_id TEXT NOT NULL DEFAULT '',
+		owner_username TEXT NOT NULL DEFAULT '',
+		owner_role TEXT NOT NULL DEFAULT '',
+		default_account_id TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL,
 		last_used_at INTEGER,
 		revoked_at INTEGER
@@ -235,11 +239,15 @@ func (d *Database) migrate() error {
 		return err
 	}
 
-	// Migrasi adaptif: Tambahkan kolom baru ke tabel users & transactions jika tabel sudah dibuat dari versi lama
+	// Migrasi adaptif: Tambahkan kolom baru ke tabel users, transactions & bridge_tokens jika tabel sudah dibuat dari versi lama
 	_, _ = d.conn.Exec("ALTER TABLE users ADD COLUMN account_mode TEXT NOT NULL DEFAULT 'personal'")
 	_, _ = d.conn.Exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
 	_, _ = d.conn.Exec("ALTER TABLE transactions ADD COLUMN user_id TEXT")
 	_, _ = d.conn.Exec("ALTER TABLE transactions ADD COLUMN transfer_to_account_id TEXT DEFAULT ''")
+	_, _ = d.conn.Exec("ALTER TABLE bridge_tokens ADD COLUMN owner_user_id TEXT NOT NULL DEFAULT ''")
+	_, _ = d.conn.Exec("ALTER TABLE bridge_tokens ADD COLUMN owner_username TEXT NOT NULL DEFAULT ''")
+	_, _ = d.conn.Exec("ALTER TABLE bridge_tokens ADD COLUMN owner_role TEXT NOT NULL DEFAULT ''")
+	_, _ = d.conn.Exec("ALTER TABLE bridge_tokens ADD COLUMN default_account_id TEXT NOT NULL DEFAULT ''")
 
 	// Indeks performa untuk query riwayat transaksi, filter kategori, dan multi-user
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC, created_at DESC)")
@@ -247,6 +255,7 @@ func (d *Database) migrate() error {
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_goal_deposits_month ON savings_goal_deposits(month)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_tokens_active ON bridge_tokens(revoked_at, created_at DESC)")
+	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_tokens_owner ON bridge_tokens(owner_user_id)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_idempotency_created_at ON bridge_idempotency(created_at)")
 
 	// Masukkan kategori default jika belum ada

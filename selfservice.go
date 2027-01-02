@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const appVersion = "V 04.04.001"
+const appVersion = "V 04.04.002"
 
 const (
 	defaultInstallDir = "/opt/keuangan-keluarga"

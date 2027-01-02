@@ -8,7 +8,7 @@ import {
 
 describe('release-notes', () => {
   it('defines APP_VERSION matching newest entry without em dashes', () => {
-    expect(APP_VERSION).toBe('V 04.04.001');
+    expect(APP_VERSION).toBe('V 04.04.002');
     expect(RELEASE_HISTORY[0].version).toBe(APP_VERSION);
     expect(RELEASE_HISTORY.length).toBeGreaterThanOrEqual(5);
     const serialized = JSON.stringify(RELEASE_HISTORY);
@@ -16,6 +16,7 @@ describe('release-notes', () => {
   });
 
   it('compares V XX.YY.ZZZ version tuples numerically', () => {
+    expect(compareVersions('V 04.04.001', 'V 04.04.002')).toBe(-1);
     expect(compareVersions('V 04.04.000', 'V 04.04.001')).toBe(-1);
     expect(compareVersions('V 04.03.000', 'V 04.04.000')).toBe(-1);
     expect(compareVersions('V 04.04.000', 'V 04.04.000')).toBe(0);

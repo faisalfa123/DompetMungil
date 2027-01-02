@@ -1,4 +1,4 @@
-# DompetMungil (V 04.04.001)
+# DompetMungil (V 04.04.002)
 
 Aplikasi pengelola keuangan pribadi dan keluarga bergaya **Zest Fresh Botanical** yang segar, ekspresif, cepat, dan dirancang untuk berjalan baik secara **100% Lokal di Browser (IndexedDB)** maupun di **Server Hemat Daya (Odroid C2 / STB HG680P / VPS)** dalam **satu file binary tunggal** (*all-in-one static binary*).
 
@@ -145,24 +145,25 @@ Jika Anda menggunakan **Mode Lokal di Browser**, Anda cukup menekan **Reset Data
 DompetMungil menyediakan Bridge API lokal di bawah prefix `/api/bridge/v1/` agar Asisten AI Bumiayu Hall dapat membaca ringkasan keuangan dan menyimpan transaksi setelah konfirmasi pengguna (*Human-in-the-Loop*). Seluruh endpoint `/api/v1/*` lama tetap tidak berubah.
 
 - **Autentikasi Scoped Token (`X-Bridge-Token`)**: Format token `bhb_<random-32-byte-base64url>` hanya ditampilkan sekali saat pembuatan. Database SQLite (`bridge_tokens`) hanya menyimpan hash **SHA-256** dan memvalidasinya secara *constant-time*.
+- **Kepemilikan Akun & Dompet Default**: Token terikat ke `owner_user_id`, `owner_username`, `owner_role`, dan `default_account_id` opsional. Transaksi yang disimpan lewat Bridge tercatat atas `owner_user_id` asli (fallback `bridge:<token_id>` hanya untuk token lama tanpa owner), memakai `default_account_id` bila `account_id` tidak dikirim, dan memfilter `/summary` khusus transaksi milik sendiri saat `owner_role` adalah `anak`.
 - **Idempotency**: `POST /api/bridge/v1/transactions` mendukung header `Idempotency-Key` atau field `client_tx_id` (disimpan di `bridge_idempotency` minimal 30 hari). Permintaan ulang mengembalikan `200 OK` dengan `"idempotent_replay": true` tanpa menduplikasi transaksi.
 - **CORS Lokal**: Mengizinkan origin `localhost`, `127.0.0.1`, `192.168.*.*`, `100.*.*.*`, dan daftar env `BRIDGE_ALLOWED_ORIGINS` (dipisah koma). Origin publik tak dikenal ditolak secara default (`403`).
 
 ### Daftar Endpoint
 | Endpoint | Auth / Scope | Keterangan |
 |---|---|---|
-| `POST /api/bridge/v1/tokens` | `X-Auth-Token` | Buat token baru (`label`, `scopes: ["read","write"]`) |
-| `GET /api/bridge/v1/tokens` | `X-Auth-Token` | Daftar token (tanpa hash/secret) |
+| `POST /api/bridge/v1/tokens` | `X-Auth-Token` | Buat token baru (`label`, `scopes`, opsional `owner_user_id` untuk admin & `default_account_id`) |
+| `GET /api/bridge/v1/tokens` | `X-Auth-Token` | Daftar token dengan metadata pemilik & dompet default (tanpa hash/secret) |
 | `DELETE /api/bridge/v1/tokens/{id}` | `X-Auth-Token` | Cabut token (`revoked_at = now`) |
-| `GET /api/bridge/v1/health` | `read` atau `write` | Cek status Bridge API dan scope token |
+| `GET /api/bridge/v1/health` | `read` atau `write` | Cek status Bridge API, scope, `owner_*`, dan `default_account_id` |
 | `GET /api/bridge/v1/accounts` | `read` | Daftar akun/dompet (`id`, `name`, `type`, `balance`) |
 | `GET /api/bridge/v1/categories` | `read` | Daftar kategori (`id`, `name`, `type`) |
-| `GET /api/bridge/v1/summary?month=YYYY-MM` | `read` | Ringkasan `overview` dan 10 transaksi terakhir |
-| `POST /api/bridge/v1/transactions` | `write` | Simpan transaksi (`income`, `expense`, `transfer`) |
+| `GET /api/bridge/v1/summary?month=YYYY-MM` | `read` | Ringkasan `overview` dan 10 transaksi terakhir (terisolasi untuk peran `anak`) |
+| `POST /api/bridge/v1/transactions` | `write` | Simpan transaksi (`income`, `expense`, `transfer`) dengan atribusi `owner_user_id` |
 
 ### Manajemen Token via CLI Lokal
 ```bash
-./dompetmungil -bridge-token-create "Bumiayu Hall" -bridge-scopes read,write
+./dompetmungil -bridge-token-create "Bumiayu Hall" -bridge-scopes read,write -bridge-owner ayah -bridge-default-account acc_bank
 ./dompetmungil -bridge-token-list
 ./dompetmungil -bridge-token-revoke bt_xxxxxxxx
 ```

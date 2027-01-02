@@ -5,6 +5,21 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.04.002] - 2027-01-02
+
+### Bug Fixes & Keamanan Integrasi (ZZZ)
+- **Kunci Kepemilikan Akun & Dompet Default pada Token Bridge API v1**:
+  - Menambahkan migrasi idempoten (`ALTER TABLE` aman) pada `bridge_tokens` di `pkg/db/db.go`: `owner_user_id`, `owner_username`, `owner_role`, dan `default_account_id` beserta indeks `idx_bridge_tokens_owner`.
+  - `POST /api/bridge/v1/tokens` otomatis mengikat token ke pengguna login (`X-Auth-Token`), mengizinkan admin/orang tua menetapkan `owner_user_id` pengguna valid lain (peran non-admin `anak` ditolak `403 INSUFFICIENT_SCOPE`), serta memvalidasi `default_account_id` terhadap tabel `accounts`.
+  - `GET /api/bridge/v1/tokens` menyertakan `owner_user_id`, `owner_username`, `owner_role`, dan `default_account_id` tanpa membocorkan token mentah atau `token_hash`; pengguna `anak` hanya dapat melihat/mencabut token miliknya sendiri.
+  - `GET /api/bridge/v1/health` mengembalikan `owner_user_id`, `owner_username`, `owner_role`, dan `default_account_id`.
+  - `POST /api/bridge/v1/transactions` mencatat `user_id` transaksi memakai `owner_user_id` asli (fallback `"bridge:<token_id>"` hanya untuk token lama tanpa owner), memakai `default_account_id` bila `account_id` tidak dikirim, dan menyertakan `"user_id"` pada respons.
+  - `GET /api/bridge/v1/summary` menghormati privasi peran `anak`: token milik `anak` hanya membaca total dan 10 transaksi terakhir miliknya sendiri.
+  - CLI lokal di `main.go` kini mendukung `-bridge-owner <username_or_id>` dan `-bridge-default-account <account_id>` serta menampilkan metadata pemilik dan dompet default pada `-bridge-token-list`.
+  - UI `BridgeTokenSection.svelte` menambahkan pilihan **Dompet Default (Opsional)** saat membuat token serta badge pemilik akun dan dompet default pada setiap baris token (aman di layar `390x844`).
+
+---
+
 ## [V 04.04.001] - 2027-01-01
 
 ### Bug Fixes & Integrasi (ZZZ)

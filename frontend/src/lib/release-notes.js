@@ -1,10 +1,28 @@
 /* Release Notes Registry & Startup Modal Resolver for DompetMungil */
 
-export const APP_VERSION = 'V 04.04.001';
+export const APP_VERSION = 'V 04.04.002';
 export const LAST_SEEN_VERSION_KEY = 'dm_last_seen_version';
 export const TUTORIAL_DONE_KEY = 'dm_tutorial_completed';
 
 export const RELEASE_HISTORY = [
+  {
+    version: 'V 04.04.002',
+    date: '2027-01-02',
+    badge: 'Patch & Keamanan',
+    headline: 'Kunci Kepemilikan Akun & Dompet Default pada Bridge API v1',
+    items: [
+      {
+        kind: 'Keamanan Data',
+        title: 'Atribusi Pemilik Token Bridge (owner_user_id)',
+        detail: 'Setiap token Bridge API kini menyimpan owner_user_id, owner_username, owner_role, dan default_account_id opsional. Transaksi dari Bumiayu Hall tercatat atas pemilik asli dan menghormati privasi peran anak.',
+      },
+      {
+        kind: 'Fitur Baru',
+        title: 'Dompet Default & Badge Pemilik di Pengaturan',
+        detail: 'Pilih dompet default opsional saat membuat token di tab Pengaturan atau via CLI (-bridge-owner dan -bridge-default-account), lalu lihat badge pemilik serta dompet default pada daftar token.',
+      },
+    ],
+  },
   {
     version: 'V 04.04.001',
     date: '2027-01-01',
