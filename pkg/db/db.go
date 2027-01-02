@@ -233,6 +233,28 @@ func (d *Database) migrate() error {
 		response_json TEXT NOT NULL,
 		created_at INTEGER NOT NULL
 	);
+
+	CREATE TABLE IF NOT EXISTS app_admins (
+		id TEXT PRIMARY KEY,
+		username TEXT UNIQUE NOT NULL,
+		password_hash TEXT NOT NULL,
+		display_name TEXT NOT NULL DEFAULT 'Admin Aplikasi',
+		created_at INTEGER NOT NULL
+	);
+
+	CREATE TABLE IF NOT EXISTS app_admin_grants (
+		user_id TEXT PRIMARY KEY,
+		granted_by_admin_id TEXT NOT NULL,
+		granted_at INTEGER NOT NULL
+	);
+
+	CREATE TABLE IF NOT EXISTS app_admin_sessions (
+		token TEXT PRIMARY KEY,
+		admin_id TEXT NOT NULL,
+		username TEXT NOT NULL,
+		display_name TEXT NOT NULL,
+		expires_at INTEGER NOT NULL
+	);
 	`
 	_, err := d.conn.Exec(schema)
 	if err != nil {
@@ -257,6 +279,10 @@ func (d *Database) migrate() error {
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_tokens_active ON bridge_tokens(revoked_at, created_at DESC)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_tokens_owner ON bridge_tokens(owner_user_id)")
 	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_bridge_idempotency_created_at ON bridge_idempotency(created_at)")
+	_, _ = d.conn.Exec("CREATE INDEX IF NOT EXISTS idx_app_admin_sessions_exp ON app_admin_sessions(expires_at)")
+
+	// Seed default batas slot pemegang lencana Admin Aplikasi (hanya bisa diubah lewat CLI terminal server)
+	_, _ = d.conn.Exec("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('max_app_admins', '3')")
 
 	// Masukkan kategori default jika belum ada
 	var count int

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"embed"
 	"flag"
 	"fmt"
@@ -88,6 +89,15 @@ func main() {
 	bridgeTokenRevoke := flag.String("bridge-token-revoke", "", "Cabut token Bridge API berdasarkan ID")
 	bridgeOwner := flag.String("bridge-owner", "", "Username atau ID pengguna pemilik token Bridge API (opsional)")
 	bridgeDefaultAccount := flag.String("bridge-default-account", "", "ID dompet/akun default untuk token Bridge API (opsional)")
+	setupAdmin := flag.Bool("setup-admin", false, "Setup atau perbarui akun Admin Aplikasi mandiri (tanpa hak root/server)")
+	adminUsername := flag.String("admin-username", "", "Username Admin Aplikasi (bersama -setup-admin)")
+	adminPassword := flag.String("admin-password", "", "Kata sandi Admin Aplikasi (bersama -setup-admin)")
+	adminDisplayName := flag.String("admin-display-name", "", "Nama tampilan Admin Aplikasi (opsional)")
+	maxAppAdmins := flag.Int("max-app-admins", 0, "Batas slot pemegang lencana Admin (bersama -setup-admin)")
+	setMaxAppAdmins := flag.Int("set-max-app-admins", 0, "Ubah batas maksimal pemegang lencana Admin Aplikasi (khusus terminal server)")
+	appAdminList := flag.Bool("app-admin-list", false, "Tampilkan daftar akun Admin Aplikasi dan pemegang lencana Admin")
+	appAdminRevokeGrant := flag.String("app-admin-revoke-grant", "", "Cabut lencana Admin dari user_id atau username")
+	bridgeMasterCreate := flag.String("bridge-master-create", "", "Buat Master Bridge Token (read,write,admin) khusus Bumiayu Hall")
 	flag.Parse()
 
 	if *showVersion {
@@ -167,7 +177,14 @@ func main() {
 		}
 	}
 
-	bridgeCLIMode := strings.TrimSpace(*bridgeTokenCreate) != "" || *bridgeTokenList || strings.TrimSpace(*bridgeTokenRevoke) != ""
+	bridgeCLIMode := strings.TrimSpace(*bridgeTokenCreate) != "" ||
+		*bridgeTokenList ||
+		strings.TrimSpace(*bridgeTokenRevoke) != "" ||
+		*setupAdmin ||
+		*setMaxAppAdmins > 0 ||
+		*appAdminList ||
+		strings.TrimSpace(*appAdminRevokeGrant) != "" ||
+		strings.TrimSpace(*bridgeMasterCreate) != ""
 
 	if !bridgeCLIMode {
 		log.Printf("=====================================================")
@@ -234,8 +251,97 @@ func main() {
 		log.Printf(" -> Database siap di: %s (Tahan OOM & Auto-migrasi aktif)", dbPath)
 	}
 
-	// Mode CLI lokal untuk manajemen token Bridge API (tidak mencetak hash/token ke log)
+	// Mode CLI lokal untuk manajemen Admin Aplikasi & token Bridge API (tidak mencetak hash/token ke log)
 	if bridgeCLIMode {
+		if *setMaxAppAdmins > 0 {
+			if err := api.SetMaxAppAdmins(database, *setMaxAppAdmins); err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("Batas maksimal pemegang lencana Admin Aplikasi diperbarui menjadi %d.\n", *setMaxAppAdmins)
+		}
+		if *setupAdmin {
+			fmt.Println("=====================================================")
+			fmt.Println("  Setup Admin Aplikasi DompetMungil")
+			fmt.Println("  Fungsi: akun pengelola khusus integrasi & lencana Admin.")
+			fmt.Println("  Catatan: terpisah dari akun keuangan pribadi dan TIDAK")
+			fmt.Println("  memiliki hak root maupun kendali pengaturan server.")
+			fmt.Println("=====================================================")
+			if *maxAppAdmins > 0 {
+				if err := api.SetMaxAppAdmins(database, *maxAppAdmins); err != nil {
+					fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+					os.Exit(1)
+				}
+			}
+			reader := bufio.NewReader(os.Stdin)
+			uName := strings.TrimSpace(*adminUsername)
+			if uName == "" {
+				fmt.Print("Username Admin Aplikasi: ")
+				line, _ := reader.ReadString('\n')
+				uName = strings.TrimSpace(line)
+			}
+			pw := *adminPassword
+			if pw == "" {
+				fmt.Print("Kata sandi Admin Aplikasi (min. 4 karakter): ")
+				line, _ := reader.ReadString('\n')
+				pw = strings.TrimSpace(line)
+			}
+			adm, err := api.UpsertAppAdmin(database, uName, pw, *adminDisplayName)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("Akun Admin Aplikasi siap: %s (%s)\n", adm.Username, adm.DisplayName)
+			fmt.Printf("Batas slot lencana Admin: %d\n", api.GetMaxAppAdmins(database))
+		}
+		if *appAdminList {
+			admins, grants, maxSlots, err := api.ListAppAdminsAndGrants(database)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("Akun Admin Aplikasi Mandiri (%d):\n", len(admins))
+			if len(admins) == 0 {
+				fmt.Println("  (belum ada, jalankan dompetmungil -setup-admin)")
+			} else {
+				for _, a := range admins {
+					fmt.Printf("  - %s | %s (%s)\n", a.ID, a.Username, a.DisplayName)
+				}
+			}
+			fmt.Printf("Pemegang Lencana Admin (%d/%d slot):\n", len(grants), maxSlots)
+			if len(grants) == 0 {
+				fmt.Println("  (belum ada akun pribadi yang ditautkan)")
+			} else {
+				for _, g := range grants {
+					fmt.Printf("  - %s | @%s\n", g.UserID, g.Username)
+				}
+			}
+		}
+		if ref := strings.TrimSpace(*appAdminRevokeGrant); ref != "" {
+			removed, err := api.RevokeAppAdminGrantByRef(database, ref)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			if !removed {
+				fmt.Printf("Tautan lencana Admin untuk '%s' tidak ditemukan.\n", ref)
+			} else {
+				fmt.Printf("Lencana Admin untuk '%s' berhasil dicabut.\n", ref)
+			}
+		}
+		if label := strings.TrimSpace(*bridgeMasterCreate); label != "" {
+			created, err := api.CreateBridgeMasterToken(database, label)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Println("Master Bridge Token berhasil dibuat.")
+			fmt.Printf("ID     : %s\n", created.ID)
+			fmt.Printf("Label  : %s\n", created.Label)
+			fmt.Printf("Scopes : %s\n", strings.Join(created.Scopes, ","))
+			fmt.Printf("Token  : %s\n", created.Token)
+			fmt.Println("PENTING: Token ini hanya ditampilkan sekali. Tempelkan ke menu Admin Bumiayu Hall.")
+		}
 		if label := strings.TrimSpace(*bridgeTokenCreate); label != "" {
 			scopes := strings.Split(*bridgeScopes, ",")
 			opts := api.BridgeTokenOptions{
@@ -267,7 +373,6 @@ func main() {
 			}
 			fmt.Printf("Token  : %s\n", created.Token)
 			fmt.Println("Catatan: Simpan token di atas sekarang karena hanya ditampilkan sekali.")
-			return
 		}
 		if *bridgeTokenList {
 			list, err := api.ListBridgeTokens(database)
@@ -277,24 +382,27 @@ func main() {
 			}
 			if len(list) == 0 {
 				fmt.Println("Belum ada token Bridge API.")
-				return
+			} else {
+				for _, t := range list {
+					status := "aktif"
+					if !t.Active {
+						status = "dicabut"
+					}
+					kind := "akun"
+					if t.IsMaster {
+						kind = "master"
+					}
+					ownerStr := "-"
+					if t.OwnerUsername != "" {
+						ownerStr = fmt.Sprintf("%s(%s)", t.OwnerUsername, t.OwnerRole)
+					}
+					accStr := "-"
+					if t.DefaultAccountID != "" {
+						accStr = t.DefaultAccountID
+					}
+					fmt.Printf("%s | %s | %s | scopes=%s | owner=%s | default_account=%s | status=%s\n", t.ID, t.Label, kind, strings.Join(t.Scopes, ","), ownerStr, accStr, status)
+				}
 			}
-			for _, t := range list {
-				status := "aktif"
-				if !t.Active {
-					status = "dicabut"
-				}
-				ownerStr := "-"
-				if t.OwnerUsername != "" {
-					ownerStr = fmt.Sprintf("%s(%s)", t.OwnerUsername, t.OwnerRole)
-				}
-				accStr := "-"
-				if t.DefaultAccountID != "" {
-					accStr = t.DefaultAccountID
-				}
-				fmt.Printf("%s | %s | scopes=%s | owner=%s | default_account=%s | status=%s\n", t.ID, t.Label, strings.Join(t.Scopes, ","), ownerStr, accStr, status)
-			}
-			return
 		}
 		if revID := strings.TrimSpace(*bridgeTokenRevoke); revID != "" {
 			revokedAt, found, err := api.RevokeBridgeToken(database, revID)
@@ -307,8 +415,8 @@ func main() {
 				os.Exit(1)
 			}
 			fmt.Printf("Token %s berhasil dicabut (revoked_at=%d).\n", revID, revokedAt)
-			return
 		}
+		return
 	}
 
 	// 3. Konfigurasi HTTP Router

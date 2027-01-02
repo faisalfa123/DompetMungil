@@ -5,6 +5,23 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [V 04.04.003] - 2027-01-02
+
+### Integrasi & Keamanan (ZZZ)
+- **Master Bridge Token (`scope: ["read", "write", "admin"]`)**:
+  - Satu token Master per server DompetMungil dibuat khusus melalui terminal server (`dompetmungil -bridge-master-create "Bumiayu Hall"`). Permintaan scope `"admin"` lewat HTTP `POST /api/bridge/v1/tokens` ditolak `403 INSUFFICIENT_SCOPE`.
+  - Endpoint Master baru: `GET /api/bridge/v1/users` (tanpa `password_hash`) dan `POST /api/bridge/v1/users/verify` (verifikasi Argon2id constant-time).
+  - `GET /api/bridge/v1/health` mengembalikan `is_master: true` dan `users_count` untuk token Master.
+  - `GET /api/bridge/v1/summary` dan `POST /api/bridge/v1/transactions` mewajibkan header `X-Bridge-Account-Id` saat menggunakan token Master (`400` jika kosong, `404` jika tidak ada) dengan isolasi `Idempotency-Key` per akun.
+- **Akun Admin Aplikasi Terdedikasi (tanpa hak root/server)**:
+  - Tabel SQLite idempoten baru: `app_admins`, `app_admin_grants`, dan `app_admin_sessions` beserta seed `max_app_admins = 3` di `app_settings`.
+  - Modul `pkg/api/app_admin.go` menyediakan `/api/v1/app-admin/status`, `/api/v1/app-admin/login`, `/api/v1/app-admin/link`, `/api/v1/app-admin/grants/{user_id}`, dan `/api/v1/app-admin/logout` tanpa endpoint web untuk mengubah `max_app_admins`.
+  - Flag CLI baru di `main.go` serta integrasi di `install.sh` dan menu `[7]` pada `tui_wizard.go`: `-setup-admin`, `-admin-username`, `-admin-password`, `-admin-display-name`, `-max-app-admins`, `-set-max-app-admins`, `-app-admin-list`, `-app-admin-revoke-grant`, dan `-bridge-master-create`.
+- **Web UI**:
+  - Komponen `AppAdminSection.svelte`, lencana **Admin** di `SettingsView.svelte`, serta lencana **Master Bridge (CLI)** dan perlindungan pencabutan di `BridgeTokenSection.svelte`.
+
+---
+
 ## [V 04.04.002] - 2027-01-02
 
 ### Bug Fixes & Keamanan Integrasi (ZZZ)

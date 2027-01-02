@@ -152,20 +152,34 @@ DompetMungil menyediakan Bridge API lokal di bawah prefix `/api/bridge/v1/` agar
 ### Daftar Endpoint
 | Endpoint | Auth / Scope | Keterangan |
 |---|---|---|
-| `POST /api/bridge/v1/tokens` | `X-Auth-Token` | Buat token baru (`label`, `scopes`, opsional `owner_user_id` untuk admin & `default_account_id`) |
-| `GET /api/bridge/v1/tokens` | `X-Auth-Token` | Daftar token dengan metadata pemilik & dompet default (tanpa hash/secret) |
-| `DELETE /api/bridge/v1/tokens/{id}` | `X-Auth-Token` | Cabut token (`revoked_at = now`) |
-| `GET /api/bridge/v1/health` | `read` atau `write` | Cek status Bridge API, scope, `owner_*`, dan `default_account_id` |
+| `POST /api/bridge/v1/tokens` | `X-Auth-Token` | Buat token per-akun (`read`/`write`; scope `admin` ditolak `403`) |
+| `GET /api/bridge/v1/tokens` | `X-Auth-Token` | Daftar token dengan metadata `is_master`, pemilik, dan dompet default |
+| `DELETE /api/bridge/v1/tokens/{id}` | `X-Auth-Token` | Cabut token (token Master wajib sesi/lencana Admin Aplikasi) |
+| `GET /api/bridge/v1/health` | `read`/`write`/`admin` | Cek status Bridge API (`is_master`, `users_count` untuk Master) |
+| `GET /api/bridge/v1/users` | `admin` | Daftar akun terdaftar tanpa `password_hash` (khusus Master Bridge) |
+| `POST /api/bridge/v1/users/verify` | `admin` | Verifikasi username/account_id dan kata sandi Argon2id constant-time |
 | `GET /api/bridge/v1/accounts` | `read` | Daftar akun/dompet (`id`, `name`, `type`, `balance`) |
 | `GET /api/bridge/v1/categories` | `read` | Daftar kategori (`id`, `name`, `type`) |
-| `GET /api/bridge/v1/summary?month=YYYY-MM` | `read` | Ringkasan `overview` dan 10 transaksi terakhir (terisolasi untuk peran `anak`) |
-| `POST /api/bridge/v1/transactions` | `write` | Simpan transaksi (`income`, `expense`, `transfer`) dengan atribusi `owner_user_id` |
+| `GET /api/bridge/v1/summary?month=YYYY-MM` | `read` | Ringkasan `overview` dan 10 transaksi terakhir (Master wajib `X-Bridge-Account-Id`) |
+| `POST /api/bridge/v1/transactions` | `write` | Simpan transaksi (Master wajib `X-Bridge-Account-Id`, idempotency per akun) |
 
-### Manajemen Token via CLI Lokal
+### Setup Admin Aplikasi & Master Bridge (CLI Terminal Server)
+Akun Admin Aplikasi terpisah dari akun keuangan pribadi dan tidak memiliki hak root atau pengaturan server. Batas slot pemegang lencana Admin (`max_app_admins`, default `3`) hanya dapat diubah melalui terminal server:
+
 ```bash
-./dompetmungil -bridge-token-create "Bumiayu Hall" -bridge-scopes read,write -bridge-owner ayah -bridge-default-account acc_bank
-./dompetmungil -bridge-token-list
-./dompetmungil -bridge-token-revoke bt_xxxxxxxx
+# Buat akun Admin Aplikasi mandiri
+./dompetmungil -data-dir /opt/dompetmungil/data -setup-admin
+
+# Ubah batas maksimal pemegang lencana Admin Aplikasi
+./dompetmungil -data-dir /opt/dompetmungil/data -set-max-app-admins 3
+
+# Buat 1 Master Bridge Token khusus Bumiayu Hall (hanya tampil sekali)
+./dompetmungil -data-dir /opt/dompetmungil/data -bridge-master-create "Bumiayu Hall"
+
+# Lihat daftar Admin Aplikasi & token Bridge (tanpa secret/hash)
+./dompetmungil -data-dir /opt/dompetmungil/data -app-admin-list
+./dompetmungil -data-dir /opt/dompetmungil/data -bridge-token-list
+./dompetmungil -data-dir /opt/dompetmungil/data -bridge-token-revoke bt_xxxxxxxx
 ```
 
 ---

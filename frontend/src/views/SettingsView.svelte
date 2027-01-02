@@ -21,6 +21,7 @@
   import MascotAvatar from '../components/MascotAvatar.svelte';
   import MascotCompanion from '../components/MascotCompanion.svelte';
   import BridgeTokenSection from '../components/BridgeTokenSection.svelte';
+  import AppAdminSection from '../components/AppAdminSection.svelte';
   import Icon from '../components/Icon.svelte';
 
   const COMPANIONS = [
@@ -512,7 +513,14 @@
   <!-- Server Connection & Backup -->
   <div class="grid lg:grid-cols-2 gap-5 items-start">
     <section class="card-tonal p-5 sm:p-6 space-y-3" aria-label="Mode server dan sinkronisasi">
-      <h2 class="text-lg font-bold">Mode Penyimpanan &amp; Server</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-lg font-bold">Mode Penyimpanan &amp; Server</h2>
+        {#if dm.user?.is_app_admin || dm.appAdmin}
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--on-primary-soft)]">
+            Admin
+          </span>
+        {/if}
+      </div>
       {#if dm.mode === 'server'}
         <p class="text-sm text-[var(--text-secondary)]">
           Terhubung ke server DompetMungil sebagai <strong>{dm.user?.username || 'Pengguna'}</strong>. Semua catatan terenkripsi AES-256-GCM di SQLite.
@@ -575,6 +583,9 @@
       </div>
     </section>
   </div>
+
+  <!-- Dedicated App Admin Management -->
+  <AppAdminSection />
 
   <!-- Bridge API Token Management (Bumiayu Hall) -->
   <BridgeTokenSection />

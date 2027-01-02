@@ -151,36 +151,37 @@
       <div class="min-w-0">
         <h2 class="text-lg font-bold">Bridge API (Bumiayu Hall)</h2>
         <p class="text-xs sm:text-sm text-[var(--text-muted)]">
-          Kelola token akses terbatas untuk menghubungkan Asisten AI Bumiayu Hall ke endpoint <code>/api/bridge/v1/</code>. Token terikat ke pemilik akun, disimpan sebagai hash SHA-256, dan nilai aslinya hanya ditampilkan sekali.
+          Untuk multi-pengguna yang efisien, buat 1 <strong>Master Bridge Token</strong> lewat terminal server:
+          <code>dompetmungil -bridge-master-create &quot;Bumiayu Hall&quot;</code>. Master Token tidak dapat dibuat lewat Web UI dan hanya dapat dicabut oleh Admin Aplikasi.
         </p>
       </div>
     </div>
-    {#if dm.mode === 'server'}
+    {#if dm.mode === 'server' || dm.appAdmin}
       <button
         type="button"
         disabled={loading}
         onclick={loadTokens}
-        class="btn-secondary !min-h-[40px] !px-3.5 text-xs shrink-0"
+        class="btn-secondary !min-h-[44px] !px-3.5 text-xs shrink-0"
       >
         Muat Ulang
       </button>
     {/if}
   </div>
 
-  {#if dm.mode !== 'server'}
+  {#if dm.mode !== 'server' && !dm.appAdmin}
     <div class="p-4 rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)] text-xs sm:text-sm text-[var(--text-secondary)] space-y-1">
-      <p class="font-semibold text-[var(--text-primary)]">Tersedia saat terhubung ke Mode Server</p>
+      <p class="font-semibold text-[var(--text-primary)]">Tersedia saat terhubung ke Mode Server atau Sesi Admin Aplikasi</p>
       <p>
-        Bridge API berjalan di server Go DompetMungil. Masuk ke Mode Server pada kartu <strong>Mode Penyimpanan &amp; Server</strong> di atas untuk membuat atau mencabut token dari halaman ini, atau gunakan flag CLI <code>-bridge-token-create</code> di perangkat server.
+        Bridge API berjalan di server Go DompetMungil. Masuk ke Mode Server pada kartu <strong>Mode Penyimpanan &amp; Server</strong> di atas atau gunakan flag CLI <code>-bridge-master-create</code> di perangkat server.
       </p>
     </div>
   {:else}
-    <!-- Create Token Form -->
+    <!-- Create Per-Account Token Form (Backward-Compatible) -->
     <form onsubmit={handleCreate} class="p-4 rounded-2xl bg-[var(--bg-low)] border border-[var(--border-subtle)] space-y-3 min-w-0">
       <div class="grid sm:grid-cols-2 gap-3 min-w-0">
         <div class="min-w-0">
           <label for="bridge-token-label" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
-            Label Integrasi
+            Label Integrasi (Per Akun, Opsional)
           </label>
           <input
             id="bridge-token-label"
@@ -294,16 +295,18 @@
     {:else if loadError}
       <div class="p-4 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--secondary)] flex flex-wrap items-center justify-between gap-3" role="alert">
         <p class="text-xs sm:text-sm font-semibold text-[var(--on-secondary-soft)]">{loadError}</p>
-        <button type="button" onclick={loadTokens} class="btn-secondary !min-h-[40px] text-xs shrink-0">Coba Lagi</button>
+        <button type="button" onclick={loadTokens} class="btn-secondary !min-h-[44px] text-xs shrink-0">Coba Lagi</button>
       </div>
     {:else if tokens.length === 0}
       <div class="p-5 rounded-2xl bg-[var(--bg-low)] border border-dashed border-[var(--border-subtle)] text-center space-y-1">
         <p class="text-sm font-semibold text-[var(--text-primary)]">Belum ada token Bridge API</p>
-        <p class="text-xs text-[var(--text-muted)]">Buat token baru lewat formulir di atas untuk menghubungkan Bumiayu Hall.</p>
+        <p class="text-xs text-[var(--text-muted)]">Buat Master Bridge Token lewat terminal server atau buat token per akun di atas.</p>
       </div>
     {:else}
       <div class="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden min-w-0">
         {#each tokens as tok (tok.id)}
+          {@const isMaster = Boolean(tok.is_master || tok.scopes?.includes('admin'))}
+          {@const canRevoke = !isMaster || Boolean(dm.appAdmin || dm.user?.is_app_admin)}
           <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--bg-surface)] min-w-0">
             <div class="min-w-0 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2 min-w-0">
@@ -316,12 +319,17 @@
                 >
                   {tok.active ? 'Aktif' : 'Dicabut'}
                 </span>
+                {#if isMaster}
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[var(--zest-soft)] text-[var(--on-zest-soft)]">
+                    Master Bridge (CLI)
+                  </span>
+                {/if}
                 {#each tok.scopes as sc}
                   <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--bg-low)] border border-[var(--border-subtle)] text-[var(--text-secondary)] num">
                     {sc}
                   </span>
                 {/each}
-                {#if tok.owner_username}
+                {#if !isMaster && tok.owner_username}
                   <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--on-accent-soft)] max-w-full break-words">
                     Pemilik: {tok.owner_username}{tok.owner_role ? ` (${tok.owner_role})` : ''}
                   </span>
@@ -344,22 +352,24 @@
                     type="button"
                     disabled={revokingId === tok.id}
                     onclick={() => handleRevoke(tok.id)}
-                    class="btn-danger !min-h-[40px] !px-3.5 text-xs font-bold"
+                    class="btn-danger !min-h-[44px] !px-3.5 text-xs font-bold"
                   >
                     {revokingId === tok.id ? 'Mencabut...' : 'Ya, Cabut'}
                   </button>
                   <button
                     type="button"
                     onclick={() => (confirmRevokeId = '')}
-                    class="btn-secondary !min-h-[40px] !px-3 text-xs"
+                    class="btn-secondary !min-h-[44px] !px-3 text-xs"
                   >
                     Batal
                   </button>
                 {:else}
                   <button
                     type="button"
+                    disabled={!canRevoke}
+                    title={!canRevoke ? 'Hanya Admin Aplikasi yang dapat mencabut Master Bridge Token.' : undefined}
                     onclick={() => (confirmRevokeId = tok.id)}
-                    class="btn-danger !min-h-[40px] !px-3.5 text-xs"
+                    class="btn-danger !min-h-[44px] !px-3.5 text-xs disabled:opacity-40"
                   >
                     Cabut
                   </button>

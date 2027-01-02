@@ -2,9 +2,37 @@
 
 const TOKEN_KEY = 'dm_auth_token';
 const USER_KEY = 'dm_auth_user';
+const APP_ADMIN_TOKEN_KEY = 'dm_app_admin_token';
+const APP_ADMIN_USER_KEY = 'dm_app_admin_user';
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function getAppAdminToken() {
+  return localStorage.getItem(APP_ADMIN_TOKEN_KEY) || '';
+}
+
+export function setAppAdminSession(data) {
+  if (data?.token) localStorage.setItem(APP_ADMIN_TOKEN_KEY, data.token);
+  localStorage.setItem(APP_ADMIN_USER_KEY, JSON.stringify({
+    admin_id: data?.admin_id || '',
+    username: data?.username || '',
+    display_name: data?.display_name || 'Admin Aplikasi',
+  }));
+}
+
+export function getSavedAppAdmin() {
+  try {
+    return JSON.parse(localStorage.getItem(APP_ADMIN_USER_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+export function clearAppAdminSession() {
+  localStorage.removeItem(APP_ADMIN_TOKEN_KEY);
+  localStorage.removeItem(APP_ADMIN_USER_KEY);
 }
 
 export function setSession(data) {
@@ -14,6 +42,7 @@ export function setSession(data) {
     username: data.username || '',
     account_mode: data.account_mode || 'personal',
     role: data.role || 'personal',
+    is_app_admin: Boolean(data.is_app_admin),
   }));
 }
 
@@ -32,21 +61,22 @@ export function clearSession() {
 
 async function request(path, options = {}) {
   const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
-  const token = getToken();
-  if (token) headers['X-Auth-Token'] = token;
+  const token = options.authTokenOverride !== undefined
+    ? options.authTokenOverride
+    : (getToken() || getAppAdminToken());
+  if (token && !headers['X-Auth-Token']) headers['X-Auth-Token'] = token;
 
   const controller = options.timeoutMs ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), options.timeoutMs) : null;
 
   try {
-    const res = await fetch(path, {
-      ...options,
-      headers,
-      signal: controller ? controller.signal : options.signal,
-    });
+    const fetchOpts = { ...options, headers, signal: controller ? controller.signal : options.signal };
+    delete fetchOpts.authTokenOverride;
+    delete fetchOpts.timeoutMs;
+    const res = await fetch(path, fetchOpts);
     const contentType = res.headers.get('content-type') || '';
 
-    if (res.status === 401 && path !== '/api/v1/auth/login') {
+    if (res.status === 401 && path !== '/api/v1/auth/login' && !path.includes('/app-admin/') && !path.includes('/api/bridge/v1/tokens')) {
       clearSession();
       window.dispatchEvent(new CustomEvent('dm:unauthorized'));
     }
@@ -73,6 +103,20 @@ export const serverApi = {
   initAdmin: (body) => request('./api/v1/auth/init', { method: 'POST', body: JSON.stringify(body) }),
   login: (body) => request('./api/v1/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   logout: () => request('./api/v1/auth/logout', { method: 'POST' }),
+
+  appAdminStatus: () => request('./api/v1/app-admin/status', {
+    authTokenOverride: getAppAdminToken() || getToken(),
+  }),
+  appAdminLogin: (body) => request('./api/v1/app-admin/login', { method: 'POST', body: JSON.stringify(body), authTokenOverride: '' }),
+  appAdminLink: (body) => request('./api/v1/app-admin/link', { method: 'POST', body: JSON.stringify(body), authTokenOverride: getToken() }),
+  appAdminRevokeGrant: (userId) => request(`./api/v1/app-admin/grants/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+    authTokenOverride: getAppAdminToken() || getToken(),
+  }),
+  appAdminLogout: () => request('./api/v1/app-admin/logout', {
+    method: 'POST',
+    authTokenOverride: getAppAdminToken(),
+  }),
 
   overview: (month) => request(`./api/v1/overview${month ? `?month=${encodeURIComponent(month)}` : ''}`),
 
@@ -131,9 +175,9 @@ export const serverApi = {
 
   exportBackupJson: () => request('./api/v1/backup/export'),
   restoreBackupJson: (payload) => request('./api/v1/backup/restore', { method: 'POST', body: JSON.stringify(payload) }),
-  getBridgeTokens: () => request('./api/bridge/v1/tokens'),
-  createBridgeToken: (body) => request('./api/bridge/v1/tokens', { method: 'POST', body: JSON.stringify(body) }),
-  revokeBridgeToken: (id) => request(`./api/bridge/v1/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getBridgeTokens: () => request('./api/bridge/v1/tokens', { authTokenOverride: getAppAdminToken() || getToken() }),
+  createBridgeToken: (body) => request('./api/bridge/v1/tokens', { method: 'POST', body: JSON.stringify(body), authTokenOverride: getAppAdminToken() || getToken() }),
+  revokeBridgeToken: (id) => request(`./api/bridge/v1/tokens/${encodeURIComponent(id)}`, { method: 'DELETE', authTokenOverride: getAppAdminToken() || getToken() }),
   downloadCsv: async () => {
     const res = await request('./api/v1/export', { headers: {} });
     const blob = await res.blob();

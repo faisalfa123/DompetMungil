@@ -7,7 +7,7 @@
 
 set -e
 
-CURRENT_VERSION="V 04.04.002"
+CURRENT_VERSION="V 04.04.003"
 
 # Warna ANSI untuk terminal
 RED='\033[0;31m'
@@ -375,14 +375,44 @@ systemctl daemon-reload
 systemctl enable "$APP_NAME"
 systemctl restart "$APP_NAME"
 
+# Setup awal Admin Aplikasi (interaktif saja; dilewati jika sudah ada Admin)
+if [ -t 0 ] || [ -e /dev/tty ]; then
+    ADM_CHECK=$("$BIN_PATH" -data-dir "$DATA_DIR" -app-admin-list 2>/dev/null || true)
+    if echo "$ADM_CHECK" | grep -q "belum ada"; then
+        echo -e "\n${CYAN}------------------------------------------------------------------${NC}"
+        echo -e "${WHITE}${BOLD}Pengaturan Awal: Akun Admin Aplikasi DompetMungil${NC}"
+        echo -e "${WHITE}Fungsi: mengelola integrasi Master Bridge & lencana Admin.${NC}"
+        echo -e "${WHITE}Terpisah dari akun keuangan pribadi dan TIDAK memiliki hak root/server.${NC}"
+        echo -e "${CYAN}------------------------------------------------------------------${NC}"
+        if prompt_yesno "Buat akun Admin Aplikasi sekarang?" "y"; then
+            ADM_USER=$(prompt_input "Username Admin Aplikasi" "admin_dm")
+            printf "\n${CYAN}▶ Kata sandi Admin Aplikasi (min. 4 karakter): ${NC}" >&2
+            read -r -s ADM_PASS < "$TTY_IN" || ADM_PASS=""
+            echo "" >&2
+            ADM_MAX=$(prompt_input "Batas maksimal akun pribadi pemegang lencana Admin" "3")
+            if [ -n "$ADM_PASS" ]; then
+                "$BIN_PATH" -data-dir "$DATA_DIR" -setup-admin -admin-username "$ADM_USER" -admin-password "$ADM_PASS" -max-app-admins "$ADM_MAX" || true
+            fi
+        fi
+        if prompt_yesno "Buat Master Bridge Token untuk Bumiayu Hall sekarang?" "n"; then
+            "$BIN_PATH" -data-dir "$DATA_DIR" -bridge-master-create "Bumiayu Hall" || true
+        fi
+    fi
+fi
+
 LOCAL_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "localhost")
 
-box_header "INSTALASI BERHASIL! 🎉"
-echo -e "${GREEN}✔ Service ${APP_NAME} aktif dan berjalan otomatis.${NC}"
-echo -e "  • Folder Aplikasi : ${CYAN}${INSTALL_DIR}${NC}"
-echo -e "  • Database & Kunci: ${CYAN}${DATA_DIR}${NC}"
-echo -e "  • Port Server     : ${CYAN}${PORT}${NC}"
-echo -e "  • Cloud Backup    : ${CYAN}${ENABLE_BACKUP}${NC}"
+box_header "INSTALASI BERHASIL"
+echo -e "${GREEN}Service ${APP_NAME} aktif dan berjalan otomatis.${NC}"
+echo -e "  - Folder Aplikasi : ${CYAN}${INSTALL_DIR}${NC}"
+echo -e "  - Database & Kunci: ${CYAN}${DATA_DIR}${NC}"
+echo -e "  - Port Server     : ${CYAN}${PORT}${NC}"
+echo -e "  - Cloud Backup    : ${CYAN}${ENABLE_BACKUP}${NC}"
 echo -e "\n${BOLD}${WHITE}Buka browser di HP / Laptop Anda melalui URL:${NC}"
-echo -e "👉 ${YELLOW}${BOLD}http://${LOCAL_IP}:${PORT}${NC}\n"
-echo -e "${WHITE}Catatan: Akun Admin / Orang Tua langsung dibuat di Web saat pertama kali dibuka.${NC}\n"
+echo -e "  ${YELLOW}${BOLD}http://${LOCAL_IP}:${PORT}${NC}\n"
+echo -e "${WHITE}Perintah Admin Aplikasi & Master Bridge (terminal server):${NC}"
+echo -e "  Setup Admin Aplikasi : ${CYAN}${BIN_PATH} -data-dir ${DATA_DIR} -setup-admin${NC}"
+echo -e "  Ubah batas Admin     : ${CYAN}${BIN_PATH} -data-dir ${DATA_DIR} -set-max-app-admins 3${NC}"
+echo -e "  Buat Master Token    : ${CYAN}${BIN_PATH} -data-dir ${DATA_DIR} -bridge-master-create \"Bumiayu Hall\"${NC}\n"
+echo -e "${WHITE}Catatan: Akun keuangan pribadi / orang tua dibuat di Web saat pertama kali dibuka.${NC}\n"
+

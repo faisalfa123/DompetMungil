@@ -609,3 +609,173 @@ func TestBridgeOwnershipMigrationAttributionAndPrivacy(t *testing.T) {
 		t.Fatalf("expected 403 when anak tries revoking parent token, got %d", wAnakDel.Code)
 	}
 }
+
+func TestMasterBridgeAndAppAdminLifecycle(t *testing.T) {
+	h, mux, adminToken, cleanup := setupBridgeTestServer(t)
+	defer cleanup()
+
+	// Create second personal user (anak)
+	hashB, err := HashPasswordArgon2("passB123")
+	if err != nil {
+		t.Fatalf("hash failed: %v", err)
+	}
+	if _, err := h.db.GetConn().Exec(`INSERT INTO users (id, username, password_hash, account_mode, role) VALUES ('usr_b', 'anak_test', ?, 'family', 'anak')`, hashB); err != nil {
+		t.Fatalf("insert second user failed: %v", err)
+	}
+	anakSession := "sess_anak_v443"
+	if _, err := h.db.GetConn().Exec(`INSERT INTO sessions (token, user_id, username, account_mode, role, expires_at) VALUES (?, 'usr_b', 'anak_test', 'family', 'anak', datetime('now', '+1 day'))`, anakSession); err != nil {
+		t.Fatalf("insert second session failed: %v", err)
+	}
+
+	// Setup standalone App Admin + max_app_admins = 1
+	if err := SetMaxAppAdmins(h.db, 1); err != nil {
+		t.Fatalf("SetMaxAppAdmins failed: %v", err)
+	}
+	if _, err := UpsertAppAdmin(h.db, "adm_dm", "admSecret99", "Admin Utama"); err != nil {
+		t.Fatalf("UpsertAppAdmin failed: %v", err)
+	}
+
+	// Create Master Bridge Token via CLI helper
+	masterTok, err := CreateBridgeMasterToken(h.db, "Bumiayu Hall")
+	if err != nil {
+		t.Fatalf("CreateBridgeMasterToken failed: %v", err)
+	}
+
+	// 1. HTTP POST /api/bridge/v1/tokens requesting "admin" must be rejected 403
+	badBody, _ := json.Marshal(map[string]interface{}{"label": "Bad", "scopes": []string{"read", "write", "admin"}})
+	reqBad := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/tokens", bytes.NewReader(badBody))
+	reqBad.Header.Set("X-Auth-Token", adminToken)
+	wBad := httptest.NewRecorder()
+	mux.ServeHTTP(wBad, reqBad)
+	if wBad.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when requesting admin scope over HTTP, got %d %s", wBad.Code, wBad.Body.String())
+	}
+
+	// 2. Regular user (not badged App Admin) cannot revoke Master token (403)
+	reqRevDeny := httptest.NewRequest(http.MethodDelete, "/api/bridge/v1/tokens/"+masterTok.ID, nil)
+	reqRevDeny.Header.Set("X-Auth-Token", adminToken)
+	wRevDeny := httptest.NewRecorder()
+	mux.ServeHTTP(wRevDeny, reqRevDeny)
+	if wRevDeny.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when non-app-admin tries revoking Master token, got %d %s", wRevDeny.Code, wRevDeny.Body.String())
+	}
+
+	// 3. Standalone App Admin login works
+	admLoginBody, _ := json.Marshal(map[string]string{"username": "adm_dm", "password": "admSecret99"})
+	wAdmLogin := httptest.NewRecorder()
+	mux.ServeHTTP(wAdmLogin, httptest.NewRequest(http.MethodPost, "/api/v1/app-admin/login", bytes.NewReader(admLoginBody)))
+	if wAdmLogin.Code != http.StatusOK {
+		t.Fatalf("app-admin login failed: %d %s", wAdmLogin.Code, wAdmLogin.Body.String())
+	}
+	var admLoginResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(wAdmLogin.Body.Bytes(), &admLoginResp)
+	if admLoginResp.Token == "" {
+		t.Fatalf("expected standalone admin token")
+	}
+
+	// Link personal admin_test -> gets badge (1/1 slot used)
+	reqLinkA := httptest.NewRequest(http.MethodPost, "/api/v1/app-admin/link", bytes.NewReader(admLoginBody))
+	reqLinkA.Header.Set("X-Auth-Token", adminToken)
+	wLinkA := httptest.NewRecorder()
+	mux.ServeHTTP(wLinkA, reqLinkA)
+	if wLinkA.Code != http.StatusOK {
+		t.Fatalf("link badge A failed: %d %s", wLinkA.Code, wLinkA.Body.String())
+	}
+
+	// Second user blocked due to max_app_admins = 1 -> 409 SLOT_FULL
+	reqLinkB := httptest.NewRequest(http.MethodPost, "/api/v1/app-admin/link", bytes.NewReader(admLoginBody))
+	reqLinkB.Header.Set("X-Auth-Token", anakSession)
+	wLinkB := httptest.NewRecorder()
+	mux.ServeHTTP(wLinkB, reqLinkB)
+	if wLinkB.Code != http.StatusConflict {
+		t.Fatalf("expected 409 SLOT_FULL, got %d %s", wLinkB.Code, wLinkB.Body.String())
+	}
+
+	// 4. Master health, /users, /users/verify
+	reqHealth := httptest.NewRequest(http.MethodGet, "/api/bridge/v1/health", nil)
+	reqHealth.Header.Set("X-Bridge-Token", masterTok.Token)
+	wHealth := httptest.NewRecorder()
+	mux.ServeHTTP(wHealth, reqHealth)
+	if wHealth.Code != http.StatusOK || !strings.Contains(wHealth.Body.String(), `"is_master":true`) {
+		t.Fatalf("unexpected master health: %d %s", wHealth.Code, wHealth.Body.String())
+	}
+
+	reqUsers := httptest.NewRequest(http.MethodGet, "/api/bridge/v1/users", nil)
+	reqUsers.Header.Set("X-Bridge-Token", masterTok.Token)
+	wUsers := httptest.NewRecorder()
+	mux.ServeHTTP(wUsers, reqUsers)
+	if wUsers.Code != http.StatusOK || strings.Contains(wUsers.Body.String(), "password_hash") || !strings.Contains(wUsers.Body.String(), "anak_test") {
+		t.Fatalf("unexpected master /users response: %d %s", wUsers.Code, wUsers.Body.String())
+	}
+
+	verifyOK, _ := json.Marshal(map[string]string{"username": "anak_test", "password": "passB123"})
+	reqVOK := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/users/verify", bytes.NewReader(verifyOK))
+	reqVOK.Header.Set("X-Bridge-Token", masterTok.Token)
+	wVOK := httptest.NewRecorder()
+	mux.ServeHTTP(wVOK, reqVOK)
+	if wVOK.Code != http.StatusOK || !strings.Contains(wVOK.Body.String(), `"id":"usr_b"`) {
+		t.Fatalf("expected 200 on verify OK, got %d %s", wVOK.Code, wVOK.Body.String())
+	}
+
+	verifyBad, _ := json.Marshal(map[string]string{"username": "anak_test", "password": "wrong"})
+	reqVBad := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/users/verify", bytes.NewReader(verifyBad))
+	reqVBad.Header.Set("X-Bridge-Token", masterTok.Token)
+	wVBad := httptest.NewRecorder()
+	mux.ServeHTTP(wVBad, reqVBad)
+	if wVBad.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on wrong password, got %d", wVBad.Code)
+	}
+
+	// 5. Master requires X-Bridge-Account-Id (400 missing, 404 unknown)
+	txBody, _ := json.Marshal(map[string]interface{}{"type": "expense", "amount": 15000, "date": "2027-01-02", "note": "Jajan B"})
+	reqMiss := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", bytes.NewReader(txBody))
+	reqMiss.Header.Set("X-Bridge-Token", masterTok.Token)
+	wMiss := httptest.NewRecorder()
+	mux.ServeHTTP(wMiss, reqMiss)
+	if wMiss.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when X-Bridge-Account-Id missing, got %d", wMiss.Code)
+	}
+
+	req404 := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", bytes.NewReader(txBody))
+	req404.Header.Set("X-Bridge-Token", masterTok.Token)
+	req404.Header.Set("X-Bridge-Account-Id", "missing_user")
+	w404 := httptest.NewRecorder()
+	mux.ServeHTTP(w404, req404)
+	if w404.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on unknown account id, got %d", w404.Code)
+	}
+
+	// 6. Master writes under usr_b with per-user idempotency key
+	reqWrite := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", bytes.NewReader(txBody))
+	reqWrite.Header.Set("X-Bridge-Token", masterTok.Token)
+	reqWrite.Header.Set("X-Bridge-Account-Id", "usr_b")
+	reqWrite.Header.Set("Idempotency-Key", "shared-key-1")
+	wWrite := httptest.NewRecorder()
+	mux.ServeHTTP(wWrite, reqWrite)
+	if wWrite.Code != http.StatusCreated || !strings.Contains(wWrite.Body.String(), `"user_id":"usr_b"`) {
+		t.Fatalf("expected 201 under usr_b, got %d %s", wWrite.Code, wWrite.Body.String())
+	}
+
+	// Replay returns 200 with idempotent_replay=true
+	reqReplay := httptest.NewRequest(http.MethodPost, "/api/bridge/v1/transactions", bytes.NewReader(txBody))
+	reqReplay.Header.Set("X-Bridge-Token", masterTok.Token)
+	reqReplay.Header.Set("X-Bridge-Account-Id", "usr_b")
+	reqReplay.Header.Set("Idempotency-Key", "shared-key-1")
+	wReplay := httptest.NewRecorder()
+	mux.ServeHTTP(wReplay, reqReplay)
+	if wReplay.Code != http.StatusOK || !strings.Contains(wReplay.Body.String(), `"idempotent_replay":true`) {
+		t.Fatalf("expected 200 replay, got %d %s", wReplay.Code, wReplay.Body.String())
+	}
+
+	// 7. Standalone App Admin can revoke Master token -> 200
+	reqRevOK := httptest.NewRequest(http.MethodDelete, "/api/bridge/v1/tokens/"+masterTok.ID, nil)
+	reqRevOK.Header.Set("X-Auth-Token", admLoginResp.Token)
+	wRevOK := httptest.NewRecorder()
+	mux.ServeHTTP(wRevOK, reqRevOK)
+	if wRevOK.Code != http.StatusOK {
+		t.Fatalf("expected 200 when App Admin revokes Master token, got %d %s", wRevOK.Code, wRevOK.Body.String())
+	}
+}
+

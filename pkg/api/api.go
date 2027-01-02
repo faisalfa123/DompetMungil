@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/faisalfa123/DompetMungil/pkg/db"
-	"golang.org/x/crypto/argon2"
 )
 
 type ServerStatus struct {
@@ -77,6 +76,11 @@ func (h *APIHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/auth/login", h.handleLogin)
 	mux.HandleFunc("/api/v1/auth/init", h.handleInitAdmin)
 	mux.HandleFunc("/api/v1/auth/logout", h.authMiddleware(h.handleLogout))
+	mux.HandleFunc("/api/v1/app-admin/status", h.handleAppAdminStatus)
+	mux.HandleFunc("/api/v1/app-admin/login", h.handleAppAdminLogin)
+	mux.HandleFunc("/api/v1/app-admin/link", h.handleAppAdminLink)
+	mux.HandleFunc("/api/v1/app-admin/grants/", h.handleAppAdminGrantByID)
+	mux.HandleFunc("/api/v1/app-admin/logout", h.handleAppAdminLogout)
 	mux.HandleFunc("/api/v1/overview", h.authMiddleware(h.handleOverview))
 	mux.HandleFunc("/api/v1/transactions", h.authMiddleware(h.handleTransactions))
 	mux.HandleFunc("/api/v1/sync", h.authMiddleware(h.handleSync))
@@ -142,7 +146,7 @@ func (h *APIHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	status := ServerStatus{
 		Status:          "operational",
-		Version:         "V 04.04.002",
+		Version:         "V 04.04.003",
 		ServerUptime:    int64(time.Since(h.startTime).Seconds()),
 		MemoryFootprint: "< 15MB",
 		OOMRecovered:    true,
@@ -183,13 +187,14 @@ func (h *APIHandler) handleInitAdmin(w http.ResponseWriter, r *http.Request) {
 		req.Role = "personal"
 	}
 
-	salt := make([]byte, 16)
-	_, _ = rand.Read(salt)
-	hash := argon2.IDKey([]byte(req.Password), salt, 1, 32*1024, 2, 32)
-	stored := fmt.Sprintf("%x$%x", salt, hash)
+	stored, err := HashPasswordArgon2(req.Password)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "ERR_DB_WRITE_500", "Gagal mengenkripsi kata sandi")
+		return
+	}
 
 	userId := fmt.Sprintf("usr_%d", time.Now().Unix())
-	_, err := h.db.GetConn().Exec("INSERT INTO users (id, username, password_hash, account_mode, role) VALUES (?, ?, ?, ?, ?)", userId, req.Username, stored, req.AccountMode, req.Role)
+	_, err = h.db.GetConn().Exec("INSERT INTO users (id, username, password_hash, account_mode, role) VALUES (?, ?, ?, ?, ?)", userId, req.Username, stored, req.AccountMode, req.Role)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "ERR_DB_WRITE_500", "Gagal menyimpan akun: "+err.Error())
 		return
@@ -215,6 +220,7 @@ func (h *APIHandler) handleInitAdmin(w http.ResponseWriter, r *http.Request) {
 		"username":     req.Username,
 		"account_mode": req.AccountMode,
 		"role":         req.Role,
+		"is_app_admin": IsUserAppAdmin(h.db, userId),
 		"token":        token,
 	})
 }
@@ -242,11 +248,7 @@ func (h *APIHandler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var saltHex, hashHex string
-	_, _ = fmt.Sscanf(storedHash, "%32s$%64s", &saltHex, &hashHex)
-	salt, _ := hex.DecodeString(saltHex)
-	checkHash := argon2.IDKey([]byte(req.Password), salt, 1, 32*1024, 2, 32)
-	if fmt.Sprintf("%x", checkHash) != hashHex {
+	if !VerifyPasswordArgon2(req.Password, storedHash) {
 		respondError(w, http.StatusUnauthorized, "ERR_AUTH_FAILED_401", "Username atau password keliru")
 		return
 	}
@@ -271,6 +273,7 @@ func (h *APIHandler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		"username":     req.Username,
 		"account_mode": mode,
 		"role":         role,
+		"is_app_admin": IsUserAppAdmin(h.db, userId),
 	})
 }
 

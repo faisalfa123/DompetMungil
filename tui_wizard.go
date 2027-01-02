@@ -223,9 +223,10 @@ func runTUIWizard(initialPort int, initialDataDir string) (runNow bool, runPort 
 		fmt.Println("  [4] Cek Status Service & Log Terakhir")
 		fmt.Println("  [5] Jalankan Server Langsung Sekarang (Mode Sekali Jalan)")
 		fmt.Println("  [6] Hapus Instalasi Service (Uninstall / Purge)")
+		fmt.Println("  [7] Setup Admin Aplikasi & Master Bridge (Bumiayu Hall)")
 		fmt.Println("  [0] Keluar")
 
-		choice := readLine(reader, "\nMasukkan pilihan [0-6]", "1")
+		choice := readLine(reader, "\nMasukkan pilihan [0-7]", "1")
 
 		switch choice {
 		case "1":
@@ -378,6 +379,37 @@ func runTUIWizard(initialPort int, initialDataDir string) (runNow bool, runPort 
 				}
 				waitEnter(reader)
 			}
+
+		case "7":
+			fmt.Println("\n--- Setup Admin Aplikasi & Master Bridge (Bumiayu Hall) ---")
+			fmt.Println("Akun Admin Aplikasi terpisah dari akun keuangan pribadi dan TIDAK memiliki hak root/server.")
+			dataDir := snap.Config.DataDir
+			if dataDir == "" {
+				dataDir = readLine(reader, "Folder data DompetMungil", filepath.Join(snap.Config.InstallDir, "data"))
+			}
+			selfExe, err := os.Executable()
+			if err != nil {
+				selfExe = os.Args[0]
+			}
+			if readYesNo(reader, "Buat atau perbarui akun Admin Aplikasi sekarang?", true) {
+				admUser := readLine(reader, "Username Admin Aplikasi", "admin_dm")
+				admPass := readLine(reader, "Kata sandi Admin Aplikasi (min. 4 karakter)", "")
+				admMax := readLine(reader, "Batas maksimal pemegang lencana Admin", "3")
+				if admPass != "" {
+					cmd := exec.Command(selfExe, "-data-dir", dataDir, "-setup-admin", "-admin-username", admUser, "-admin-password", admPass, "-max-app-admins", admMax)
+					cmd.Stdout = os.Stdout
+					cmd.Stderr = os.Stderr
+					_ = cmd.Run()
+				}
+			}
+			if readYesNo(reader, "Buat Master Bridge Token untuk Bumiayu Hall sekarang?", false) {
+				label := readLine(reader, "Label Master Token", "Bumiayu Hall")
+				cmd := exec.Command(selfExe, "-data-dir", dataDir, "-bridge-master-create", label)
+				cmd.Stdout = os.Stdout
+				cmd.Stderr = os.Stderr
+				_ = cmd.Run()
+			}
+			waitEnter(reader)
 
 		case "0", "q", "exit":
 			fmt.Println("Sampai jumpa!")

@@ -1,10 +1,28 @@
 /* Release Notes Registry & Startup Modal Resolver for DompetMungil */
 
-export const APP_VERSION = 'V 04.04.002';
+export const APP_VERSION = 'V 04.04.003';
 export const LAST_SEEN_VERSION_KEY = 'dm_last_seen_version';
 export const TUTORIAL_DONE_KEY = 'dm_tutorial_completed';
 
 export const RELEASE_HISTORY = [
+  {
+    version: 'V 04.04.003',
+    date: '2027-01-02',
+    badge: 'Patch & Integrasi',
+    headline: 'Master Bridge Token & Akun Admin Aplikasi Terdedikasi',
+    items: [
+      {
+        kind: 'Fitur Baru',
+        title: '1 Master Bridge Token per Server (CLI)',
+        detail: 'Buat 1 token Master (read, write, admin) lewat terminal server (-bridge-master-create) untuk menghubungkan semua akun terdaftar di Bumiayu Hall tanpa membuat token satu per satu.',
+      },
+      {
+        kind: 'Keamanan Data',
+        title: 'Akun Admin Aplikasi Terpisah (Tanpa Hak Root/Server)',
+        detail: 'Akun pengelola khusus (-setup-admin) dapat menautkan lencana Admin ke akun pribadi sesuai kuota CLI (-set-max-app-admins, default 3) dan memantau atau mencabut Master Token.',
+      },
+    ],
+  },
   {
     version: 'V 04.04.002',
     date: '2027-01-02',

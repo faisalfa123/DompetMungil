@@ -60,6 +60,7 @@ type BridgeTokenView struct {
 	OwnerUsername    string   `json:"owner_username"`
 	OwnerRole        string   `json:"owner_role"`
 	DefaultAccountID string   `json:"default_account_id"`
+	IsMaster         bool     `json:"is_master"`
 	CreatedAt        int64    `json:"created_at"`
 	LastUsedAt       *int64   `json:"last_used_at"`
 	RevokedAt        *int64   `json:"revoked_at"`
@@ -127,6 +128,8 @@ func hashBridgeToken(rawToken string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+var errBridgeAdminScopeForbidden = errors.New("Master Bridge Token (scope 'admin') hanya boleh dibuat melalui terminal server (-bridge-master-create).")
+
 func normalizeBridgeScopes(scopes []string) ([]string, error) {
 	if scopes == nil {
 		return []string{"read", "write"}, nil
@@ -137,6 +140,9 @@ func normalizeBridgeScopes(scopes []string) ([]string, error) {
 		s := strings.ToLower(strings.TrimSpace(raw))
 		if s == "" {
 			continue
+		}
+		if s == "admin" {
+			return nil, errBridgeAdminScopeForbidden
 		}
 		if s != "read" && s != "write" {
 			return nil, fmt.Errorf("scope '%s' tidak didukung; gunakan 'read' atau 'write'", s)
@@ -158,6 +164,47 @@ func randomHexID(prefix string, byteLen int) (string, error) {
 		return "", err
 	}
 	return prefix + hex.EncodeToString(buf), nil
+}
+
+// CreateBridgeMasterToken creates a Master Bridge Token (read, write, admin) exclusively from server CLI.
+func CreateBridgeMasterToken(database *db.Database, label string) (BridgeTokenCreated, error) {
+	cleanLabel := strings.TrimSpace(label)
+	if cleanLabel == "" || len([]rune(cleanLabel)) > 80 {
+		return BridgeTokenCreated{}, errors.New("label Master Token wajib diisi (1 sampai 80 karakter)")
+	}
+	rawBytes := make([]byte, 32)
+	if _, err := rand.Read(rawBytes); err != nil {
+		return BridgeTokenCreated{}, errors.New("gagal membuat entropi token acak")
+	}
+	rawToken := bridgeTokenPrefix + base64.RawURLEncoding.EncodeToString(rawBytes)
+	tokenHash := hashBridgeToken(rawToken)
+	id, err := randomHexID("bt_master_", 8)
+	if err != nil {
+		return BridgeTokenCreated{}, errors.New("gagal membuat ID Master Token")
+	}
+	scopes := []string{"read", "write", "admin"}
+	scopesJSON, _ := json.Marshal(scopes)
+	now := time.Now().Unix()
+
+	_, err = database.GetConn().Exec(
+		`INSERT INTO bridge_tokens (id, label, token_hash, scopes, owner_user_id, owner_username, owner_role, default_account_id, created_at)
+		 VALUES (?, ?, ?, ?, '', 'Master Bridge (Admin)', 'admin', '', ?)`,
+		id, cleanLabel, tokenHash, string(scopesJSON), now,
+	)
+	if err != nil {
+		return BridgeTokenCreated{}, errors.New("gagal menyimpan Master Bridge Token ke database")
+	}
+
+	return BridgeTokenCreated{
+		OK:            true,
+		ID:            id,
+		Token:         rawToken,
+		Label:         cleanLabel,
+		Scopes:        scopes,
+		OwnerUsername: "Master Bridge (Admin)",
+		OwnerRole:     "admin",
+		CreatedAt:     now,
+	}, nil
 }
 
 // CreateBridgeToken creates a scoped integration token without explicit owner binding
@@ -268,10 +315,10 @@ func ListBridgeTokensForUser(database *db.Database, userID, role string) ([]Brid
 	list := make([]BridgeTokenView, 0)
 	for rows.Next() {
 		var (
-			id, label, scopesRaw                           string
-			ownerID, ownerUser, ownerRole, defaultAccID    string
-			createdAt                                      int64
-			lastUsedAt, revoked                            sql.NullInt64
+			id, label, scopesRaw                        string
+			ownerID, ownerUser, ownerRole, defaultAccID string
+			createdAt                                   int64
+			lastUsedAt, revoked                         sql.NullInt64
 		)
 		if err := rows.Scan(&id, &label, &scopesRaw, &ownerID, &ownerUser, &ownerRole, &defaultAccID, &createdAt, &lastUsedAt, &revoked); err != nil {
 			continue
@@ -279,6 +326,13 @@ func ListBridgeTokensForUser(database *db.Database, userID, role string) ([]Brid
 		var scopes []string
 		if err := json.Unmarshal([]byte(scopesRaw), &scopes); err != nil || scopes == nil {
 			scopes = []string{}
+		}
+		isMaster := false
+		for _, sc := range scopes {
+			if sc == "admin" {
+				isMaster = true
+				break
+			}
 		}
 		item := BridgeTokenView{
 			ID:               id,
@@ -288,6 +342,7 @@ func ListBridgeTokensForUser(database *db.Database, userID, role string) ([]Brid
 			OwnerUsername:    ownerUser,
 			OwnerRole:        ownerRole,
 			DefaultAccountID: defaultAccID,
+			IsMaster:         isMaster,
 			CreatedAt:        createdAt,
 			Active:           !revoked.Valid,
 		}
@@ -374,7 +429,7 @@ func (h *APIHandler) bridgeCORS(next http.HandlerFunc) http.HandlerFunc {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Bridge-Token, X-Auth-Token, Idempotency-Key")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Bridge-Token, X-Bridge-Account-Id, X-Auth-Token, Idempotency-Key")
 			w.Header().Set("Access-Control-Max-Age", "600")
 		}
 		if r.Method == http.MethodOptions {
@@ -393,30 +448,30 @@ func (h *APIHandler) bridgeAdminAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		h.tokenMu.RLock()
-		userInfo, exists := h.tokens[token]
-		h.tokenMu.RUnlock()
+		// Allow standalone App Admin session tokens to view/revoke Master Bridge tokens
+		if admSess, ok := h.verifyAppAdminSession(token); ok {
+			r.Header.Set("X-Authenticated-ID", admSess.AdminID)
+			r.Header.Set("X-Authenticated-User", admSess.Username)
+			r.Header.Set("X-Authenticated-Role", "app_admin")
+			r.Header.Set("X-Authenticated-Mode", "app_admin")
+			r.Header.Set("X-Authenticated-App-Admin", "1")
+			next(w, r)
+			return
+		}
 
-		if !exists {
-			var u UserInfo
-			err := h.db.GetConn().QueryRow(
-				"SELECT user_id, username, account_mode, role FROM sessions WHERE token = ? AND expires_at > datetime('now')",
-				token,
-			).Scan(&u.ID, &u.Username, &u.AccountMode, &u.Role)
-			if err != nil {
-				respondBridgeError(w, http.StatusUnauthorized, "INVALID_TOKEN", "Sesi login tidak sah atau telah kedaluwarsa.")
-				return
-			}
-			userInfo = u
-			h.tokenMu.Lock()
-			h.tokens[token] = userInfo
-			h.tokenMu.Unlock()
+		userInfo, ok := h.verifyPersonalSession(token)
+		if !ok {
+			respondBridgeError(w, http.StatusUnauthorized, "INVALID_TOKEN", "Sesi login tidak sah atau telah kedaluwarsa.")
+			return
 		}
 
 		r.Header.Set("X-Authenticated-ID", userInfo.ID)
 		r.Header.Set("X-Authenticated-User", userInfo.Username)
 		r.Header.Set("X-Authenticated-Role", userInfo.Role)
 		r.Header.Set("X-Authenticated-Mode", userInfo.AccountMode)
+		if IsUserAppAdmin(h.db, userInfo.ID) {
+			r.Header.Set("X-Authenticated-App-Admin", "1")
+		}
 		next(w, r)
 	}
 }
@@ -511,7 +566,9 @@ func (h *APIHandler) bridgeScopeAuth(requiredScopes []string, next func(http.Res
 func (h *APIHandler) registerBridgeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/bridge/v1/tokens", h.bridgeCORS(h.bridgeAdminAuth(h.handleBridgeTokens)))
 	mux.HandleFunc("/api/bridge/v1/tokens/", h.bridgeCORS(h.bridgeAdminAuth(h.handleBridgeTokenByID)))
-	mux.HandleFunc("/api/bridge/v1/health", h.bridgeScopeAuth([]string{"read", "write"}, h.handleBridgeHealth))
+	mux.HandleFunc("/api/bridge/v1/health", h.bridgeScopeAuth([]string{"read", "write", "admin"}, h.handleBridgeHealth))
+	mux.HandleFunc("/api/bridge/v1/users", h.bridgeScopeAuth([]string{"admin"}, h.handleBridgeUsers))
+	mux.HandleFunc("/api/bridge/v1/users/verify", h.bridgeScopeAuth([]string{"admin"}, h.handleBridgeVerifyUser))
 	mux.HandleFunc("/api/bridge/v1/accounts", h.bridgeScopeAuth([]string{"read"}, h.handleBridgeAccounts))
 	mux.HandleFunc("/api/bridge/v1/categories", h.bridgeScopeAuth([]string{"read"}, h.handleBridgeCategories))
 	mux.HandleFunc("/api/bridge/v1/summary", h.bridgeScopeAuth([]string{"read"}, h.handleBridgeSummary))
@@ -539,10 +596,15 @@ func (h *APIHandler) handleBridgeTokens(w http.ResponseWriter, r *http.Request) 
 	authID := r.Header.Get("X-Authenticated-ID")
 	authUser := r.Header.Get("X-Authenticated-User")
 	authRole := r.Header.Get("X-Authenticated-Role")
+	isAppAdmin := r.Header.Get("X-Authenticated-App-Admin") == "1"
 
 	switch r.Method {
 	case http.MethodGet:
-		list, err := ListBridgeTokensForUser(h.db, authID, authRole)
+		listRole := authRole
+		if isAppAdmin {
+			listRole = "admin"
+		}
+		list, err := ListBridgeTokensForUser(h.db, authID, listRole)
 		if err != nil {
 			respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal membaca daftar token bridge.")
 			return
@@ -562,6 +624,12 @@ func (h *APIHandler) handleBridgeTokens(w http.ResponseWriter, r *http.Request) 
 			respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Format JSON permintaan token tidak valid.")
 			return
 		}
+		for _, sc := range req.Scopes {
+			if strings.EqualFold(strings.TrimSpace(sc), "admin") {
+				respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", errBridgeAdminScopeForbidden.Error())
+				return
+			}
+		}
 
 		opts := BridgeTokenOptions{
 			OwnerUserID:      authID,
@@ -572,7 +640,7 @@ func (h *APIHandler) handleBridgeTokens(w http.ResponseWriter, r *http.Request) 
 
 		reqOwnerID := strings.TrimSpace(req.OwnerUserID)
 		if reqOwnerID != "" && reqOwnerID != authID {
-			if !isBridgeAdminRole(authRole) {
+			if !isBridgeAdminRole(authRole) && !isAppAdmin {
 				respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Hanya admin/orang tua yang dapat membuat token untuk pengguna lain.")
 				return
 			}
@@ -593,6 +661,10 @@ func (h *APIHandler) handleBridgeTokens(w http.ResponseWriter, r *http.Request) 
 
 		created, err := CreateBridgeTokenWithOptions(h.db, req.Label, req.Scopes, opts)
 		if err != nil {
+			if errors.Is(err, errBridgeAdminScopeForbidden) {
+				respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", err.Error())
+				return
+			}
 			respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
 			return
 		}
@@ -613,23 +685,37 @@ func (h *APIHandler) handleBridgeTokenByID(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	var tokenOwner, scopesRaw string
+	err := h.db.GetConn().QueryRow(`SELECT COALESCE(owner_user_id, ''), scopes FROM bridge_tokens WHERE id = ?`, id).Scan(&tokenOwner, &scopesRaw)
+	if errors.Is(err, sql.ErrNoRows) {
+		respondBridgeError(w, http.StatusNotFound, "NOT_FOUND", "Token bridge tidak ditemukan.")
+		return
+	}
+	if err != nil {
+		respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal memeriksa metadata token bridge.")
+		return
+	}
+	var scopes []string
+	_ = json.Unmarshal([]byte(scopesRaw), &scopes)
+	isMaster := false
+	for _, s := range scopes {
+		if s == "admin" {
+			isMaster = true
+			break
+		}
+	}
+
 	authID := r.Header.Get("X-Authenticated-ID")
 	authRole := r.Header.Get("X-Authenticated-Role")
-	if !isBridgeAdminRole(authRole) {
-		var tokenOwner string
-		err := h.db.GetConn().QueryRow(`SELECT COALESCE(owner_user_id, '') FROM bridge_tokens WHERE id = ?`, id).Scan(&tokenOwner)
-		if errors.Is(err, sql.ErrNoRows) {
-			respondBridgeError(w, http.StatusNotFound, "NOT_FOUND", "Token bridge tidak ditemukan.")
-			return
-		}
-		if err != nil {
-			respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal memeriksa kepemilikan token bridge.")
-			return
-		}
-		if tokenOwner != authID {
-			respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Tidak diizinkan mencabut token milik pengguna lain.")
-			return
-		}
+	isAppAdmin := r.Header.Get("X-Authenticated-App-Admin") == "1"
+
+	if isMaster && !isAppAdmin {
+		respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Hanya Admin Aplikasi yang dapat mencabut Master Bridge Token.")
+		return
+	}
+	if !isMaster && !isBridgeAdminRole(authRole) && !isAppAdmin && tokenOwner != authID {
+		respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Tidak diizinkan mencabut token milik pengguna lain.")
+		return
 	}
 
 	revokedAt, found, err := RevokeBridgeToken(h.db, id)
@@ -653,17 +739,149 @@ func (h *APIHandler) handleBridgeHealth(w http.ResponseWriter, r *http.Request, 
 		respondBridgeError(w, http.StatusMethodNotAllowed, "VALIDATION_ERROR", "Metode HTTP tidak diizinkan.")
 		return
 	}
+	isMaster := p.hasScope("admin")
+	if isMaster {
+		var usersCount int
+		_ = h.db.GetConn().QueryRow(`SELECT COUNT(*) FROM users`).Scan(&usersCount)
+		respondJSON(w, http.StatusOK, map[string]interface{}{
+			"ok":          true,
+			"app":         "dompetmungil",
+			"api_version": "1",
+			"scopes":      p.Scopes,
+			"is_master":   true,
+			"users_count": usersCount,
+			"server_time": time.Now().UTC().Format(time.RFC3339),
+		})
+		return
+	}
 	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"ok":                 true,
 		"app":                "dompetmungil",
 		"api_version":        "1",
 		"scopes":             p.Scopes,
+		"is_master":          false,
 		"owner_user_id":      p.OwnerUserID,
 		"owner_username":     p.OwnerUsername,
 		"owner_role":         p.OwnerRole,
 		"default_account_id": p.DefaultAccountID,
 		"server_time":        time.Now().UTC().Format(time.RFC3339),
 	})
+}
+
+func (h *APIHandler) handleBridgeUsers(w http.ResponseWriter, r *http.Request, _ bridgeTokenPrincipal) {
+	if r.Method != http.MethodGet {
+		respondBridgeError(w, http.StatusMethodNotAllowed, "VALIDATION_ERROR", "Metode HTTP tidak diizinkan.")
+		return
+	}
+	rows, err := h.db.GetConn().Query(`
+		SELECT u.id, u.username, u.account_mode, u.role,
+		       CASE WHEN g.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_admin
+		FROM users u
+		LEFT JOIN app_admin_grants g ON g.user_id = u.id
+		ORDER BY u.created_at ASC
+	`)
+	if err != nil {
+		respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal membaca daftar pengguna terdaftar.")
+		return
+	}
+	defer rows.Close()
+
+	type dirUser struct {
+		ID           string `json:"id"`
+		Username     string `json:"username"`
+		DisplayName  string `json:"display_name"`
+		AccountMode  string `json:"account_mode"`
+		Role         string `json:"role"`
+		HasPassword  bool   `json:"has_password"`
+		IsAppAdmin   bool   `json:"is_app_admin"`
+	}
+	users := make([]dirUser, 0)
+	for rows.Next() {
+		var u dirUser
+		var admInt int
+		if err := rows.Scan(&u.ID, &u.Username, &u.AccountMode, &u.Role, &admInt); err == nil {
+			u.DisplayName = u.Username
+			u.HasPassword = true
+			u.IsAppAdmin = admInt == 1
+			users = append(users, u)
+		}
+	}
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"ok":    true,
+		"users": users,
+	})
+}
+
+func (h *APIHandler) handleBridgeVerifyUser(w http.ResponseWriter, r *http.Request, _ bridgeTokenPrincipal) {
+	if r.Method != http.MethodPost {
+		respondBridgeError(w, http.StatusMethodNotAllowed, "VALIDATION_ERROR", "Metode HTTP tidak diizinkan.")
+		return
+	}
+	var req struct {
+		AccountID string `json:"account_id"`
+		Username  string `json:"username"`
+		Password  string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Format JSON tidak valid.")
+		return
+	}
+	accID := strings.TrimSpace(req.AccountID)
+	uname := strings.TrimSpace(req.Username)
+	if (accID == "" && uname == "") || req.Password == "" {
+		respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Akun (username atau account_id) dan kata sandi wajib diisi.")
+		return
+	}
+
+	var id, username, storedHash, mode, role string
+	var err error
+	if accID != "" {
+		err = h.db.GetConn().QueryRow(`SELECT id, username, password_hash, account_mode, role FROM users WHERE id = ? LIMIT 1`, accID).Scan(&id, &username, &storedHash, &mode, &role)
+	} else {
+		err = h.db.GetConn().QueryRow(`SELECT id, username, password_hash, account_mode, role FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1`, uname).Scan(&id, &username, &storedHash, &mode, &role)
+	}
+	if err != nil || !VerifyPasswordArgon2(req.Password, storedHash) {
+		respondBridgeError(w, http.StatusUnauthorized, "INVALID_CREDENTIALS", "Username atau kata sandi DompetMungil tidak sesuai.")
+		return
+	}
+
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"ok": true,
+		"user": map[string]interface{}{
+			"id":           id,
+			"username":     username,
+			"display_name": username,
+			"account_mode": mode,
+			"role":         role,
+			"is_app_admin": IsUserAppAdmin(h.db, id),
+		},
+	})
+}
+
+func (h *APIHandler) resolveBridgeTargetUser(w http.ResponseWriter, r *http.Request, p bridgeTokenPrincipal) (userID, username, role string, ok bool) {
+	hdrID := strings.TrimSpace(r.Header.Get("X-Bridge-Account-Id"))
+	if p.hasScope("admin") {
+		if hdrID == "" {
+			respondBridgeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "Master Bridge Token wajib menyertakan header X-Bridge-Account-Id.")
+			return "", "", "", false
+		}
+		err := h.db.GetConn().QueryRow(`SELECT id, username, role FROM users WHERE id = ? LIMIT 1`, hdrID).Scan(&userID, &username, &role)
+		if errors.Is(err, sql.ErrNoRows) {
+			respondBridgeError(w, http.StatusNotFound, "NOT_FOUND", "Akun dengan X-Bridge-Account-Id tersebut tidak ditemukan.")
+			return "", "", "", false
+		}
+		if err != nil {
+			respondBridgeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal memeriksa akun tujuan.")
+			return "", "", "", false
+		}
+		return userID, username, role, true
+	}
+
+	if hdrID != "" && strings.TrimSpace(p.OwnerUserID) != "" && hdrID != strings.TrimSpace(p.OwnerUserID) {
+		respondBridgeError(w, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Token per-akun tidak boleh mengakses akun lain melalui X-Bridge-Account-Id.")
+		return "", "", "", false
+	}
+	return strings.TrimSpace(p.OwnerUserID), strings.TrimSpace(p.OwnerUsername), strings.TrimSpace(p.OwnerRole), true
 }
 
 func (h *APIHandler) handleBridgeAccounts(w http.ResponseWriter, r *http.Request, _ bridgeTokenPrincipal) {
@@ -743,11 +961,14 @@ func (h *APIHandler) handleBridgeSummary(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
+	ownerID, _, targetRole, ok := h.resolveBridgeTargetUser(w, r, p)
+	if !ok {
+		return
+	}
 	conn := h.db.GetConn()
 	var totalIncome, totalExpense, monthIncome, monthExpense, totalBalance, goalsTotal float64
 	var txCount, billsDueCount int
-	filterByOwner := strings.EqualFold(p.OwnerRole, "anak") && strings.TrimSpace(p.OwnerUserID) != ""
-	ownerID := strings.TrimSpace(p.OwnerUserID)
+	filterByOwner := strings.EqualFold(targetRole, "anak") && strings.TrimSpace(ownerID) != ""
 
 	if filterByOwner {
 		_ = conn.QueryRow("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = 'income' AND user_id = ?", ownerID).Scan(&totalIncome)
@@ -963,16 +1184,25 @@ func (h *APIHandler) handleBridgeTransactions(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	targetUserID, _, _, ok := h.resolveBridgeTargetUser(w, r, p)
+	if !ok {
+		return
+	}
+
 	conn := h.db.GetConn()
 	const endpointKey = "POST /api/bridge/v1/transactions"
 	idemKey := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	if idemKey == "" {
 		idemKey = req.ClientTxID
 	}
+	scopedIdemKey := idemKey
+	if p.hasScope("admin") && idemKey != "" {
+		scopedIdemKey = targetUserID + "::" + idemKey
+	}
 
-	if idemKey != "" {
+	if scopedIdemKey != "" {
 		var savedJSON string
-		err := conn.QueryRow(`SELECT response_json FROM bridge_idempotency WHERE key = ? AND endpoint = ?`, idemKey, endpointKey).Scan(&savedJSON)
+		err := conn.QueryRow(`SELECT response_json FROM bridge_idempotency WHERE key = ? AND endpoint = ?`, scopedIdemKey, endpointKey).Scan(&savedJSON)
 		if err == nil {
 			writeIdempotentReplay(w, savedJSON)
 			return
@@ -1039,8 +1269,8 @@ func (h *APIHandler) handleBridgeTransactions(w http.ResponseWriter, r *http.Req
 
 	clientTxID := req.ClientTxID
 	if clientTxID == "" {
-		if idemKey != "" {
-			clientTxID = idemKey
+		if scopedIdemKey != "" {
+			clientTxID = scopedIdemKey
 		} else {
 			genID, genErr := randomHexID("ctx_bridge_", 8)
 			if genErr != nil {
@@ -1062,7 +1292,7 @@ func (h *APIHandler) handleBridgeTransactions(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	txUserID := strings.TrimSpace(p.OwnerUserID)
+	txUserID := strings.TrimSpace(targetUserID)
 	if txUserID == "" {
 		txUserID = "bridge:" + p.ID
 	}
@@ -1125,11 +1355,11 @@ func (h *APIHandler) handleBridgeTransactions(w http.ResponseWriter, r *http.Req
 	}
 
 	now := time.Now().Unix()
-	if idemKey != "" {
+	if scopedIdemKey != "" {
 		if _, err := sqlTx.Exec(`
 			INSERT INTO bridge_idempotency (key, endpoint, status_code, response_json, created_at)
 			VALUES (?, ?, ?, ?, ?)
-		`, idemKey, endpointKey, http.StatusCreated, string(respBytes), now); err != nil {
+		`, scopedIdemKey, endpointKey, http.StatusCreated, string(respBytes), now); err != nil {
 			if strings.Contains(strings.ToLower(err.Error()), "unique") {
 				respondBridgeError(w, http.StatusConflict, "CONFLICT", "Idempotency-Key sedang atau sudah digunakan pada endpoint lain.")
 				return

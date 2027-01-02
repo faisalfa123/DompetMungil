@@ -1,6 +1,6 @@
 /* DompetMungil Svelte 5 Reactive Store (Local-First + Optional Go Server Sync) */
 
-import { serverApi, getToken, setSession, getSavedUser, clearSession } from './api.js';
+import { serverApi, getToken, setSession, getSavedUser, clearSession, getSavedAppAdmin } from './api.js';
 import { localApi } from './local-db.js';
 import {
   MEMORY_STORAGE_KEY,
@@ -84,6 +84,7 @@ export const dm = $state({
   serverInitialized: false,
   serverVersion: '',
   user: getSavedUser(),
+  appAdmin: getSavedAppAdmin(),
 
   // Navigation & UI
   route: 'dashboard',
